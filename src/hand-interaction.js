@@ -54,7 +54,6 @@ export function createHandInteraction() {
   let lastScrollAt = -Infinity
   let wasOpen = false
   let lastCursor = { x: .5, y: .5 }
-  let zoomPhotoId=null,zoomId=null,zoomAnchorGap=null,zoomAnchorFactor=1,zoomFactor=1
 
   function update(hand, nowMs, targets = [], viewport = { width: 1280, height: 720 }) {
     const now = Number.isFinite(nowMs) ? nowMs : 0
@@ -62,12 +61,7 @@ export function createHandInteraction() {
     const tracked = Boolean(hand && hand.tracked !== false && hand.present !== false)
     const gesture = hand?.gesture || 'idle'
     const pointer = { x: validPoint(hand?.x), y: validPoint(hand?.y) }
-    const openedId=hand?.openedId??null,pinchGap=Number.isFinite(hand?.pinchGap)?hand.pinchGap:null
-    if(openedId!==zoomPhotoId){zoomPhotoId=openedId;zoomFactor=1;zoomId=null;zoomAnchorGap=null}
-    const activeZoom=Boolean(openedId&&tracked&&gesture==='pinch'&&pinchGap!==null&&pinchGap>0)
-    if(!activeZoom){zoomId=null;zoomAnchorGap=null}
-    else if(zoomId!==openedId||zoomAnchorGap===null){zoomId=openedId;zoomAnchorGap=pinchGap;zoomAnchorFactor=zoomFactor}
-    else zoomFactor=clamp(zoomAnchorFactor*pinchGap/zoomAnchorGap,1,3.5)
+    const openedId=hand?.openedId??null
     const palm = { x: validPoint(hand?.palmX ?? hand?.x), y: validPoint(hand?.palmY ?? hand?.y) }
     let rotation = 0
     let rotating = false
@@ -82,8 +76,7 @@ export function createHandInteraction() {
       palmMode = null
       wasOpen = false
       rotating = false
-      zoomId=null;zoomAnchorGap=null
-      return { targetId, clickId: null, rotation, scroll: 0, scrolling: false, rotating, zoomId:null,zoomFactor,mode: gesture === 'fist' ? 'fist' : 'idle', x: lastCursor.x, y: lastCursor.y }
+      return { targetId, clickId: null, rotation, scroll: 0, scrolling: false, rotating, mode: gesture === 'fist' ? 'fist' : 'idle', x: lastCursor.x, y: lastCursor.y }
     }
 
     if (gesture === 'fist') {
@@ -96,9 +89,8 @@ export function createHandInteraction() {
       palmMode = null
       wasOpen = false
       rotating = false
-      zoomId=null;zoomAnchorGap=null
       lastCursor = pointer
-      return { targetId, clickId: null, rotation, scroll: 0, scrolling: false, rotating, zoomId:null,zoomFactor,mode: 'fist', x: pointer.x, y: pointer.y }
+      return { targetId, clickId: null, rotation, scroll: 0, scrolling: false, rotating, mode: 'fist', x: pointer.x, y: pointer.y }
     }
 
     if (gesture === 'open') {
@@ -136,7 +128,7 @@ export function createHandInteraction() {
       const x = selected ? validPoint(selected.x) : pointer.x
       const y = selected ? validPoint(selected.y) : pointer.y
       lastCursor = { x, y }
-      return { targetId, clickId: null, rotation, scroll, scrolling: palmMode === 'scroll', rotating, zoomId:null,zoomFactor,mode: 'open', x, y }
+      return { targetId, clickId: null, rotation, scroll, scrolling: palmMode === 'scroll', rotating, mode: 'open', x, y }
     }
 
     rotationAnchor = null
@@ -176,11 +168,13 @@ export function createHandInteraction() {
     const x = selected ? validPoint(selected.x) : pointer.x
     const y = selected ? validPoint(selected.y) : pointer.y
     const risingEdge = isPinch && !wasPinching
-    const clickId = openedId?null:risingEdge && selected && now - lastReleaseAt >= pinchCooldownMs ? selected.id : null
+    const clickId = risingEdge
+      ? openedId || (selected && now - lastReleaseAt >= pinchCooldownMs ? selected.id : null)
+      : null
     if (risingEdge) pinchTargetId = selected?.id ?? null
     pinchDown = isPinch
     lastCursor = { x, y }
-    return { targetId, clickId, rotation, scroll: 0, scrolling: false, rotating,zoomId:activeZoom?zoomId:null,zoomFactor,mode: gesture, x, y }
+    return { targetId, clickId, rotation, scroll: 0, scrolling: false, rotating, mode: gesture, x, y }
   }
 
   return { update }

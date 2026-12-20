@@ -466,7 +466,6 @@ export function createWorld(element, options) {
       return {id:photo.id,x:(left+right)/(2*viewport.width),y:(top+bottom)/(2*viewport.height),width:width/viewport.width,height:height/viewport.height}
     }).filter(Boolean)
     const handState=handInteraction.update?handInteraction.update({...current,openedId:gallery.openedId?.()??null},now,handTargets,viewport):{targetId:null,clickId:null,rotation:0,rotating:false,mode:'idle',x:current.x??0,y:current.y??0}
-    if(handState.zoomId&&!director.enabled&&activePointer===null)gallery.setPhotoZoom(handState.zoomId,handState.zoomFactor)
     const handCursor=element.parentElement?.querySelector?.('.hand-cursor')
     if(handCursor){
       handCursor.style.display=handTracked&&handState.mode!=='fist'?'block':'none'
@@ -514,7 +513,7 @@ export function createWorld(element, options) {
     const treeYaw=tree.root.rotation.y
     tree.frame({time:visualTime,dt,spread,burstWidth,floating,audio:level,pixels,reduce,floatTree,snow,filmTime:directorClock,burstStyle:handBurstActive?burstStyle:0,buildProgress:auroraState.buildProgress,filmBloom:auroraState.bloom,filmPulse:direction?.particle.pulse||0,filmFloat:direction?.tree.float||0,filmTurn:direction?.tree.turn||0,filmRoll:direction?.tree.roll||0,filmSwell:direction?.particle.swell||0})
     if(handPaused)tree.root.rotation.y=treeYaw
-    if(handRotation)tree.root.rotation.y+=handRotation
+    else if(handRotation)tree.root.rotation.y=treeYaw+handRotation
     gallery.pauseShowcase(interactionPause>0||handPaused||(director.enabled&&director.paused))
     tree.topper.flare.lookAt(camera.position)
     snow.material.uniforms.time.value=visualTime

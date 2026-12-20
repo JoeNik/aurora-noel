@@ -367,7 +367,7 @@ function Help() {
     <p><Mouse size={19}/><span><strong>旋转、绽放和缩放</strong>左键拖动旋转并长按绽放；滚轮或双指缩放。</span></p>
     <p><Sparkles size={19}/><span><strong>星光绽放</strong>按住“按住绽放”按钮让星光散开，松开后回到树上。</span></p>
     <p><Images size={19}/><span><strong>查看照片</strong>轻点相框可打开，悬停只会高亮。再次轻点、空白处或 Esc 可关闭，方向键切换照片。</span></p>
-    <p><Hand size={19}/><span><strong>手势控制</strong>开启摄像头后，指向相框 · 捏合打开；张掌左右旋转，上下滚动照片或缩放；握拳暂停。</span></p>
+    <p><Hand size={19}/><span><strong>手势控制</strong>开启摄像头后，指向相框 · 捏合打开或收回；张掌左右旋转，上下滚动照片或缩放；握拳暂停。</span></p>
   </div>
 }
 
@@ -932,7 +932,7 @@ function App() {
           <i/>
           <button type="button" className="burst-hold" aria-pressed={burstHeld} onPointerDown={burstControl.pointerDown} onPointerUp={burstControl.pointerUp} onPointerCancel={burstControl.cancel} onLostPointerCapture={burstControl.cancel} onPointerLeave={burstControl.pointerLeave} onKeyDown={burstControl.keyDown} onKeyUp={burstControl.keyUp} onBlur={burstControl.cancel}><Sparkles size={15}/>{burstHeld?'正在绽放 · 松开收起':'按住绽放'}</button>
           <i/>
-          <span><Hand size={15}/>指向相框 · 捏合打开 · 张掌左右旋转 · 上下滚动 · 握拳暂停</span>
+          <span><Hand size={15}/>指向相框 · 捏合打开或收回 · 张掌左右旋转 · 上下滚动 · 握拳暂停</span>
         </div>
         <button className="help-button" onClick={()=>setPanel('help')}><CircleHelp size={17}/><span>操作指南</span></button>
       </footer>

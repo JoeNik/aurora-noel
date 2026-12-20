@@ -138,7 +138,7 @@ export function makeGallery(reduce,renderer){
   const opacityMeshes=[]
   const loader=new T.TextureLoader(),maxAnisotropy=renderer.capabilities.getMaxAnisotropy()
   ray.layers.set(1)
-  let hitTargets=[],hovered=null,opened=null,holdClock=0,nextPosition=0,handPinching=false
+  let hitTargets=[],hovered=null,opened=null,holdClock=0,nextPosition=0
   let aspectWarningIssued=false
   let showcase={enabled:false,seconds:4},showcasePaused=false,showcaseIndex=0,showcaseClock=0,style='细金线',directorMode=false,directorStyle='温柔慢镜',film={active:false,index:0,phase:0,side:-1,entranceVariant:0,entranceSeed:0,entranceRoll:.5,photoCycle:0}
   const trail={active:false,progress:0,returning:false,burst:0,start:filmWorldStart,end:filmWorldEnd}
@@ -483,8 +483,6 @@ export function makeGallery(reduce,renderer){
   function frame(camera,input,time,dt,orbitAngle,projectionShift={}){
     holdClock+=dt;pointer.set(input.x,input.y)
     const hit=input.active?hitTest(camera,input.x,input.y):null
-    if(input.hand&&input.pinch&&!handPinching){if(opened)close();else if(hit){opened=hit;promote(cards.get(opened))}}
-    handPinching=Boolean(input.hand&&input.pinch)
     hovered=hit
     if(showcase.enabled&&cards.size){if(!showcasePaused&&!directorMode)showcaseClock+=dt;if(showcaseClock>=showcase.seconds){showcaseClock=0;showcaseIndex=(showcaseIndex+1)%cards.size}}else if(!directorMode)showcaseClock=0
       const automatic=directorMode&&film.active?idAt(film.index):showcase.enabled?idAt(showcaseIndex):null

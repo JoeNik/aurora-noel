@@ -128,7 +128,7 @@ export function HandController({ currentHand, onStatus }) {
   const message={loading:'手势引擎加载中',ready:'手势识别中',error:'摄像头不可用',local:'需网址访问'}[status]
   return <>
     <span className="hand-cursor" ref={ring} aria-hidden="true" data-snap="false" data-rotate="false" data-scroll="false" data-rotation="0" />
-    <p className="hand-instructions">指向相框 · 捏合打开 · 张掌左右旋转 · 上下滚动 · 握拳暂停</p>
+    <p className="hand-instructions">指向相框 · 捏合打开或收回 · 张掌左右旋转 · 上下滚动 · 握拳暂停</p>
     <aside className="hand-preview" aria-label="手势摄像头">
       <div className="camera-feed" hidden={!expanded}>
         <video ref={videoRef} muted autoPlay playsInline />

@@ -43,8 +43,19 @@ test('a parser click id is wired to gallery selection without a second raycast',
   assert.doesNotMatch(scene, /gallery\.frame\([\s\S]*input\.hand&&input\.pinch/)
 })
 
+test('an open palm keeps the scene auto-rotating until it moves, then turns from that exact angle', () => {
+  const state = handScene()
+  const start = state.frame(tracked('open', .4, .5), 0).yaw
+  const idle = state.frame(tracked('open', .4, .5), 16).yaw
+  assert.ok(idle > start, 'a still open palm does not stop the scene auto-rotation')
+  const moved = state.frame(tracked('open', .48, .5), 32)
+  assert.ok(Math.abs(moved.yaw - (idle + .12)) < 1e-9, 'manual turning continues from the auto-rotated angle without adding a second auto turn')
+  const resumed = state.frame(tracked('open', .48, .5), 48).yaw
+  assert.ok(resumed > moved.yaw, 'auto-rotation resumes after the palm stops moving')
+})
+
 test('open-palm rotation is bounded and guarded against competing controls', () => {
-  assert.match(scene, /tree\.root\.rotation\.y\s*\+=/)
+  assert.match(scene, /tree\.root\.rotation\.y=treeYaw\+handRotation/)
   assert.match(scene, /T\.MathUtils\.clamp\([^\n]*\.12/)
   assert.match(scene, /activePointer\s*===\s*null/)
   assert.match(scene, /!gallery\.isOpen\(\)/)
@@ -57,7 +68,7 @@ test('mouse footer and help explain canvas hold-to-burst and drag-to-rotate',()=
 })
 
 test('hand UI exposes direct instructions and interaction cursor state', () => {
-  assert.match(hand, /指向相框 · 捏合打开/)
+  assert.match(hand, /指向相框 · 捏合打开或收回/)
   assert.match(hand, /张掌左右旋转 · 上下滚动 · 握拳暂停/)
   assert.match(hand, /data-snap/)
   assert.match(hand, /data-rotate/)
@@ -72,7 +83,7 @@ test('hand UI exposes direct instructions and interaction cursor state', () => {
 })
 
 test('main help, footer hints, and status labels describe actionable hand controls', () => {
-  assert.match(main, /指向相框[，· ]+捏合打开/)
+  assert.match(main, /指向相框[，· ]+捏合打开或收回/)
   assert.match(main, /张掌(?:[左右移动 ]*旋转圣诞树|左右旋转)/)
   assert.match(main, /上下滚动(?:照片或缩放)?/)
   assert.match(main, /握拳暂停/)
@@ -106,17 +117,16 @@ test('pointer photo clicks retain movement and duration guards', () => {
   assert.match(scene, /pointerCard===gallery\.hitAt\(camera,mouse\.x,mouse\.y\)/)
 })
 
-test('opened-photo pinch gap reaches gallery zoom instead of a second click',()=>{
+test('pinching an open photo retracts it and never hands the gesture to zoom',()=>{
   const state=handScene(),zooms=[],clicks=[]
   state.gallery.openedId=()=> 'opened'
   state.gallery.isOpen=()=>true
-  state.gallery.setPhotoZoom=(id,factor)=>zooms.push([id,factor])
-  state.gallery.tapById=id=>clicks.push(id)
+  state.gallery.setPhotoZoom=(id,factor)=>{zooms.push([id,factor]);throw Error('pinch must not zoom an open photo')}
+  state.gallery.tapById=id=>{clicks.push(id);return true}
   state.frame({...tracked('pinch'),pinchGap:.2},0)
   state.frame({...tracked('pinch'),pinchGap:.55},30)
-  assert.equal(zooms.at(-1)?.[0],'opened')
-  assert.ok(zooms.at(-1)?.[1]>1)
-  assert.deepEqual(clicks,[])
+  assert.deepEqual(clicks,['opened'],'one pinch gesture closes the opened photo exactly once')
+  assert.deepEqual(zooms,[],'pinch close must never be interpreted as zoom')
 })
 
 // Exercise the real hand-to-tree section without creating WebGL or camera devices.
