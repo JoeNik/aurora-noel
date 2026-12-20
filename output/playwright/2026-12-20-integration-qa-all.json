@@ -1,0 +1,214 @@
+{
+  "scope": "all",
+  "startedAt": "2026-12-20T09:10:26.896Z",
+  "visuals": [
+    {
+      "style": "温柔慢镜",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-0-1280.png",
+      "pauseStable": true
+    },
+    {
+      "style": "经典环绕",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-1-1280.png",
+      "pauseStable": true
+    },
+    {
+      "style": "产品橱窗",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-2-1280.png",
+      "pauseStable": true
+    },
+    {
+      "style": "动感快切",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-3-1280.png",
+      "pauseStable": true
+    },
+    {
+      "style": "星河梦境",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-4-1280.png",
+      "pauseStable": true
+    },
+    {
+      "style": "极光造树",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-5-1280.png",
+      "pauseStable": true
+    },
+    {
+      "style": "温柔慢镜",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-0-390.png",
+      "pauseStable": true
+    },
+    {
+      "style": "经典环绕",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-1-390.png",
+      "pauseStable": true
+    },
+    {
+      "style": "产品橱窗",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-2-390.png",
+      "pauseStable": true
+    },
+    {
+      "style": "动感快切",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-3-390.png",
+      "pauseStable": true
+    },
+    {
+      "style": "星河梦境",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-4-390.png",
+      "pauseStable": true
+    },
+    {
+      "style": "极光造树",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sequence": [
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69",
+        "07140e26-3c4d-46e9-80df-aa90af6c541f",
+        "127712cc-ea68-45ef-a5f3-23262a8a2e4c",
+        "dbc44b8d-0cc0-4384-ba75-b15a3446bc69"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-5-390.png",
+      "pauseStable": true
+    }
+  ],
+  "frames": [],
+  "exports": [
+    {
+      "route": "native",
+      "file": "output/playwright/2026-12-20-native-export.mp4",
+      "bytes": 1985456,
+      "suggestedFilename": "aurora-noel-film-640x360-2026-12-20.mp4"
+    },
+    {
+      "route": "webm-to-local-mp4-odd-window",
+      "file": "output/playwright/2026-12-20-local-transcoded-export.mp4",
+      "bytes": 3752943,
+      "suggestedFilename": "aurora-noel-film-641x361-2026-12-20.mp4"
+    }
+  ],
+  "networkWrites": [],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "rejectedExternal": [],
+  "audio": [
+    {
+      "paused": true,
+      "muted": true
+    }
+  ],
+  "albumUnchanged": true,
+  "ok": true,
+  "finishedAt": "2026-12-20T09:13:46.967Z"
+}

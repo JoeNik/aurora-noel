@@ -1,0 +1,90 @@
+{
+  "scope": "desktop",
+  "startedAt": "2026-12-20T08:50:07.607Z",
+  "visuals": [
+    {
+      "style": "温柔慢镜",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "sequence": [
+        "1343ed75-4927-4d0d-923e-393e13d849c6",
+        "c21b2bf4-7ff7-4e42-b238-f493ef5f4321",
+        "d73a5bc2-c3c3-47a0-8eb8-32ef11f26024",
+        "1343ed75-4927-4d0d-923e-393e13d849c6"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-0-1280.png",
+      "pauseStable": true
+    },
+    {
+      "style": "经典环绕",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "sequence": [
+        "1343ed75-4927-4d0d-923e-393e13d849c6",
+        "c21b2bf4-7ff7-4e42-b238-f493ef5f4321",
+        "d73a5bc2-c3c3-47a0-8eb8-32ef11f26024",
+        "1343ed75-4927-4d0d-923e-393e13d849c6"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-1-1280.png",
+      "pauseStable": true
+    },
+    {
+      "style": "产品橱窗",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "sequence": [
+        "1343ed75-4927-4d0d-923e-393e13d849c6",
+        "c21b2bf4-7ff7-4e42-b238-f493ef5f4321",
+        "d73a5bc2-c3c3-47a0-8eb8-32ef11f26024",
+        "1343ed75-4927-4d0d-923e-393e13d849c6"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-2-1280.png",
+      "pauseStable": true
+    },
+    {
+      "style": "动感快切",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "sequence": [
+        "1343ed75-4927-4d0d-923e-393e13d849c6",
+        "c21b2bf4-7ff7-4e42-b238-f493ef5f4321",
+        "d73a5bc2-c3c3-47a0-8eb8-32ef11f26024",
+        "1343ed75-4927-4d0d-923e-393e13d849c6"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-3-1280.png",
+      "pauseStable": true
+    },
+    {
+      "style": "星河梦境",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "sequence": [
+        "1343ed75-4927-4d0d-923e-393e13d849c6",
+        "c21b2bf4-7ff7-4e42-b238-f493ef5f4321",
+        "d73a5bc2-c3c3-47a0-8eb8-32ef11f26024",
+        "1343ed75-4927-4d0d-923e-393e13d849c6"
+      ],
+      "screenshot": "output/playwright/2026-12-20-film-4-1280.png",
+      "pauseStable": true
+    }
+  ],
+  "frames": [],
+  "exports": [],
+  "networkWrites": [],
+  "pageErrors": [],
+  "consoleErrors": [
+    "You are calling ReactDOMClient.createRoot() on a container that has already been passed to createRoot() before. Instead, call root.render() on the existing root instead if you want to update it."
+  ],
+  "rejectedExternal": [],
+  "finishedAt": "2026-12-20T08:51:04.336Z"
+}

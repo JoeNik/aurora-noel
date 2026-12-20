@@ -1,0 +1,33 @@
+{
+  "scope": "export",
+  "startedAt": "2026-12-20T11:02:10.104Z",
+  "visuals": [],
+  "frames": [],
+  "exports": [
+    {
+      "route": "native",
+      "file": "output/playwright/2026-12-20-native-export.mp4",
+      "bytes": 1969190,
+      "suggestedFilename": "aurora-noel-film-640x360-2026-12-20.mp4"
+    },
+    {
+      "route": "webm-to-local-mp4-odd-window",
+      "file": "output/playwright/2026-12-20-local-transcoded-export.mp4",
+      "bytes": 3818503,
+      "suggestedFilename": "aurora-noel-film-641x361-2026-12-20.mp4"
+    }
+  ],
+  "networkWrites": [],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "rejectedExternal": [],
+  "audio": [
+    {
+      "paused": true,
+      "muted": true
+    }
+  ],
+  "albumUnchanged": true,
+  "ok": true,
+  "finishedAt": "2026-12-20T11:03:11.264Z"
+}
