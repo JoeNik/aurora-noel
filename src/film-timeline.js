@@ -3,7 +3,14 @@ export const filmPaces = { slow: .7, normal: 1, fast: 1.45, extreme: 2.2 }
 export const filmOpeningSeconds = 4.2
 export const auroraBuildSeconds = 7.2
 export const auroraOrbitSeconds = 3.6
-const openingFor=options=>options.style==='极光造树'?auroraBuildSeconds:filmOpeningSeconds
+const openingFor=options=>Math.max(.1,Number(options.openingSeconds)||(options.style==='极光造树'?auroraBuildSeconds:filmOpeningSeconds))
+const orbitFor=options=>Math.max(0,Number(options.orbitSeconds)||(options.style==='极光造树'?auroraOrbitSeconds:0))
+function photoSeed(style,cycle,index){
+  const value=`${style||'温柔慢镜'}:${cycle}:${index}`
+  let hash=2166136261
+  for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619)}
+  return hash>>>0
+}
 
 export function advanceFilmClock(clock, dt, options = {}) {
   return clock + (options.paused ? 0 : Math.max(0, dt) * (filmPaces[options.pace] || 1))
@@ -14,17 +21,30 @@ export function filmTimeline(clock, options = {}) {
   const contentTime = Math.max(0, elapsed - openingSeconds)
   const sceneSeconds = Math.max(2, Number(options.sceneSeconds) || 10)
   const photoSeconds = Math.max(.5, Number(options.photoSeconds) || 4)
-  const photoStart=openingSeconds+(options.style==='极光造树'?auroraOrbitSeconds:0)
+  const orbitSeconds=orbitFor(options)
+  const photoStart=openingSeconds+orbitSeconds
   const photoTime=Math.max(0,elapsed-photoStart)
   const sceneIndex = Math.floor(contentTime / sceneSeconds+1e-10)
-  const photoIndex = Math.floor(photoTime / photoSeconds+1e-10)
+  const hasPhotoCount=options.photoCount!==undefined&&Number.isFinite(Number(options.photoCount))
+  const photoCount=hasPhotoCount?Math.max(0,Math.floor(Number(options.photoCount))):null
+  const rawPhotoIndex=Math.floor(photoTime / photoSeconds+1e-10)
+  const photoCycle=photoCount?Math.floor(rawPhotoIndex/photoCount):0
+  const photoIndex=photoCount?rawPhotoIndex%photoCount:rawPhotoIndex
+  const photosEnabled=options.photos!==false&&(!hasPhotoCount||photoCount>0)&&elapsed+1e-10>=photoStart
+  const visiblePhotoIndex=photosEnabled?photoIndex:null
+  const visiblePhotoIndices=visiblePhotoIndex===null?[]:[visiblePhotoIndex]
   return {
     clock: elapsed,
+    openingSeconds,orbitSeconds,photoStart,
     stage: elapsed < openingSeconds ? 'opening' : 'playing',
-    photosVisible: elapsed+1e-10 >= photoStart && options.photos !== false,
-    contentTime, sceneIndex, photoIndex,
+    photosVisible: visiblePhotoIndex!==null,
+    contentTime, sceneIndex, photoIndex, rawPhotoIndex, photoCycle, photoCount,
+    visiblePhotoIndex,visiblePhotoIndices,
+    entranceSeed:visiblePhotoIndex===null?null:photoSeed(options.style,photoCycle,photoIndex),
+    entranceVariant:visiblePhotoIndex===null?null:photoSeed(options.style,photoCycle,photoIndex)%5,
+    entranceRoll:visiblePhotoIndex===null?null:((photoSeed(options.style,photoCycle,photoIndex)/4294967296*5)%1),
     scenePhase: Math.max(0,contentTime - sceneIndex * sceneSeconds) / sceneSeconds,
-    photoPhase: Math.max(0,photoTime - photoIndex * photoSeconds) / photoSeconds,
+    photoPhase: Math.max(0,photoTime - rawPhotoIndex * photoSeconds) / photoSeconds,
     sceneSeconds, photoSeconds,
   }
 }

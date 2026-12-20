@@ -103,6 +103,31 @@ test('the light weave inherits the tree transform and leaves clearance below the
   effect.dispose()
 })
 
+test('director orbit changes real particle and ribbon geometry even at a held timestamp', () => {
+  const effect = create(true), fresh = create(true)
+  const radius = () => {
+    const positions = effect.root.children[0].geometry.attributes.position.array
+    let sum = 0
+    for (let i = 0; i < positions.length; i += 3) sum += Math.hypot(positions[i], positions[i + 2])
+    return sum / (positions.length / 3)
+  }
+  draw(effect, 3, { filmOrbit: .018 })
+  const before = snapshot(effect), restrained = radius()
+  draw(effect, 3, { filmOrbit: .12 })
+  draw(fresh, 3, { filmOrbit: .12 })
+  const expanded = snapshot(effect)
+  assert(radius() > restrained * 1.4, 'classic orbit expands the actual light points beyond the product silhouette')
+  for (let i = 0; i < expanded.length; i++) assert.notDeepEqual(expanded[i].positions, before[i].positions, `geometry ${i} consumes the orbit`)
+  assert.deepEqual(expanded, snapshot(fresh), 'a paused style change resamples without stale geometry')
+  draw(effect, 3, { filmOrbit: .12 })
+  assert.deepEqual(snapshot(effect), expanded, 'a repeated logical timestamp remains stable')
+  draw(effect, 3, { filmOrbit: .018, reduce: true })
+  const reduced = snapshot(effect)
+  draw(effect, 13, { filmOrbit: .12, reduce: true })
+  assert.deepEqual(snapshot(effect), reduced, 'reduced motion ignores animated orbit changes')
+  effect.dispose(); fresh.dispose()
+})
+
 test('director color interpolation reaches both light ribbons in the same frame', () => {
   const effect = create(true), Color = effect.root.children[0].material.uniforms.primary.value.constructor
   const primary = new Color('#c9b8ff'), accent = new Color('#a8e8ff')

@@ -63,6 +63,44 @@ test('aurora shares its longer construction, photo start and configured cadence 
   assert.equal(seekFilmClock(13.2,-1,options),7.2)
 })
 
+test('photo sequence yields one ordered photo at a time and wraps only after the final full cycle', () => {
+  const options = { style: '温柔慢镜', photos: true, photoSeconds: 6, photoCount: 3 }
+  const states = [0, 6, 12, 18].map(offset => filmTimeline(4.2 + offset, options))
+  assert.deepEqual(states.map(state => state.photoIndex), [0, 1, 2, 0])
+  assert.deepEqual(states.map(state => state.photoCycle), [0, 0, 0, 1])
+  assert.deepEqual(states.map(state => state.visiblePhotoIndex), [0, 1, 2, 0])
+  assert.deepEqual(states.map(state => state.photoPhase), [0, 0, 0, 0])
+})
+
+test('film timeline exposes only one current photo and a deterministic per-photo entrance seed', () => {
+  const options = { style: '星河梦境', photos: true, photoSeconds: 6, photoCount: 5 }
+  const first = filmTimeline(4.2 + 2.3, options)
+  const repeated = filmTimeline(4.2 + 2.3, options)
+  assert.deepEqual(first.visiblePhotoIndices, [first.photoIndex])
+  assert.equal(first.visiblePhotoIndex, first.photoIndex)
+  assert.equal(first.entranceSeed, repeated.entranceSeed)
+  assert.equal(first.entranceVariant, repeated.entranceVariant)
+  assert.equal(first.entranceRoll, repeated.entranceRoll)
+  assert.notEqual(first.entranceSeed, filmTimeline(4.2 + 2.3 + 30, options).entranceSeed)
+  assert.notEqual(first.entranceRoll, filmTimeline(4.2 + 2.3 + 30, options).entranceRoll)
+})
+
+test('disabled photos and the Aurora build/orbit opening never claim a visible photo', () => {
+  const disabled = filmTimeline(30, { style: '经典环绕', photos: false, photoCount: 4 })
+  const auroraBuild = filmTimeline(6, { style: '极光造树', photos: true, photoCount: 4 })
+  const auroraOrbit = filmTimeline(8, { style: '极光造树', photos: true, photoCount: 4 })
+  assert.equal(disabled.visiblePhotoIndex, null)
+  assert.deepEqual(disabled.visiblePhotoIndices, [])
+  assert.equal(auroraBuild.visiblePhotoIndex, null)
+  assert.equal(auroraOrbit.visiblePhotoIndex, null)
+})
+
+test('empty albums never expose a visible index and raw-index callers stay compatible',()=>{
+  assert.deepEqual(filmTimeline(30,{photoCount:0}).visiblePhotoIndices,[])
+  assert.equal(filmTimeline(30,{photoCount:0}).visiblePhotoIndex,null)
+  assert.equal(filmTimeline(30,{photoSeconds:4}).photoIndex,6)
+})
+
 test('all supported speeds advance forward without multiplying the timeline twice', () => {
   for (const pace of Object.keys(filmPaces)) {
     const clock = advanceFilmClock(0, 2, { pace })

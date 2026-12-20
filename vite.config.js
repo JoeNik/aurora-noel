@@ -4,5 +4,5 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   base: './',
   plugins: [react()],
-  server: { watch: { ignored: ['**/output/**','**/.playwright-cli/**'] } },
+  server: { watch: { ignored: ['**/output/**','**/.playwright-cli/**','**/public/mediapipe/**'] } },
 })

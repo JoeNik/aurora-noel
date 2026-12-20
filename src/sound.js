@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { isSilentMode } from './sound-mode'
 
 export const defaultTrack='https://nobody-r.github.io/christmas-tree/audio/christmas-by-ikson.mp3'
 const fallbackTrack=import.meta.env.BASE_URL+'audio/silent-night-music-box.mp3'
+export const silentMode=isSilentMode({silent:import.meta.env.VITE_SILENT,search:globalThis.location?.search||''})
 
 export function useSound(level) {
-  const element=useRef(null), graph=useRef(null), requested=useRef(true), revision=useRef(0), localUrl=useRef(null)
+  const element=useRef(null), graph=useRef(null), requested=useRef(false), revision=useRef(0), localUrl=useRef(null), playbackRequested=useRef(false)
   const [playing,setPlaying]=useState(false)
   const [blocked,setBlocked]=useState(false)
   const [title,setTitle]=useState('Christmas by Ikson')
@@ -28,10 +30,12 @@ export function useSound(level) {
     if(context.state==='suspended')context.resume().catch(()=>{})
   }
   async function play(interaction=false) {
+    if(silentMode){pause();return}
     const audio=element.current
     if(!audio)return
     const id=++revision.current
     requested.current=true
+    playbackRequested.current=true
     if(interaction){try{connect()}catch{}}
     try {
       await audio.play()
@@ -47,6 +51,7 @@ export function useSound(level) {
   function pause() {
     revision.current++
     requested.current=false
+    playbackRequested.current=false
     element.current?.pause()
     setBlocked(false)
   }
@@ -63,7 +68,7 @@ export function useSound(level) {
     setTitle(file.name)
     setFile(file)
     setFailed(false)
-    play(true)
+    pause()
   }
   function setSource(url,name='好友分享的音乐') {
     if(localUrl.current)URL.revokeObjectURL(localUrl.current)
@@ -71,9 +76,15 @@ export function useSound(level) {
     if(element.current)element.current.src=url
     setTitle(name)
     setFailed(false)
-    play(true)
+    pause()
+  }
+  async function startForCapture(){
+    if(silentMode)return false
+    await play(true)
+    return Boolean(element.current&&!element.current.paused)
   }
   function captureTrack() {
+    if(silentMode)return null
     try {
       connect()
       const destination=graph.current.context.createMediaStreamDestination()
@@ -84,8 +95,8 @@ export function useSound(level) {
 
   useEffect(()=>{
     const audio=element.current
-    const start=()=>setPlaying(true)
-    const stop=()=>setPlaying(false)
+    const start=()=>{playbackRequested.current=true;setPlaying(true)}
+    const stop=()=>{playbackRequested.current=false;setPlaying(false)}
     const error=()=>{
       setPlaying(false)
       if(audio.src===defaultTrack) {
@@ -97,8 +108,9 @@ export function useSound(level) {
     audio.addEventListener('playing',start)
     audio.addEventListener('pause',stop)
     audio.addEventListener('error',error)
+    audio.muted=Boolean(silentMode)
     audio.volume=.58
-    play()
+    pause()
     let frame
     function analyse(){
       const chain=graph.current
@@ -123,5 +135,5 @@ export function useSound(level) {
     }
   },[level])
 
-  return {element,playing,blocked,title,failed,file,upload,unlock,setSource,captureTrack,toggle:()=>playing?pause():play(true)}
+  return {element,playing,blocked,title,failed,file,upload,unlock,pause,setSource,startForCapture,captureTrack,toggle:()=>playbackRequested.current?pause():play(true)}
 }

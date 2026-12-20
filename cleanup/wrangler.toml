@@ -7,4 +7,4 @@ crons = ["0 3 * * *"]
 
 [[kv_namespaces]]
 binding = "GIFTS_KV"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "e389a00e72454b1f9d40ae48b9769e32"

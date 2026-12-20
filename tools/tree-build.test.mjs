@@ -82,6 +82,24 @@ test('ground gifts grow from their own bases instead of appearing as one full-si
   }finally{dispose(effect)}
 })
 
+test('directed tree transforms sample absolute motion in both tree and floating layouts and reset on exit',()=>{
+  const effect=makeTree(true,config)
+  try{
+    effect.film({enabled:true,style:'星河梦境'})
+    effect.root.rotation.y=1.5
+    draw(effect,{filmFloat:.08,filmTurn:.12,filmPulse:.2,floating:.8})
+    assert.equal(effect.root.rotation.y,.12,'floating mode cannot retain a previous yaw')
+    assert.equal(effect.root.position.y,.08)
+    draw(effect,{filmFloat:.08,filmTurn:.12,filmPulse:.2,floating:.8})
+    assert.equal(effect.root.rotation.y,.12,'repeating one logical sample must not integrate rotation')
+    draw(effect,{filmFloat:.08,filmTurn:.12,reduce:true})
+    assert.equal(effect.root.position.y,0,'reduced motion removes directed sway')
+    effect.film({enabled:false})
+    draw(effect)
+    assert.equal(effect.root.position.y,0,'ordinary play cannot inherit a film vertical offset')
+  }finally{dispose(effect)}
+})
+
 test('reduced-motion opening reveals the tree and orbit weave on the same frame',()=>{
   assert.match(scene,/starlace\.root\.visible=auroraFilm&&\(reduce\|\|auroraState\.buildProgress>=\.999\)/)
 })

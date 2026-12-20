@@ -7,10 +7,10 @@ const photoAspects=[.65,1,1.5,2.2,4]
 const frames=240,epsilon=1e-7
 const expectedCounts={
   '温柔慢镜':[1,1,1,1,1,1],
-  '经典环绕':[1,1,2,3,2,2],
-  '产品橱窗':[1,1,2,2,2,2],
-  '动感快切':[1,1,2,2,2,1],
-  '星河梦境':[1,1,2,3,2,2],
+  '经典环绕':[1,1,1,1,1,1],
+  '产品橱窗':[1,1,1,1,1,1],
+  '动感快切':[1,1,1,1,1,1],
+  '星河梦境':[1,1,1,1,1,1],
   '极光造树':[1,1,1,1,1,1],
 }
 const signatures=new Map()
@@ -83,15 +83,15 @@ for(const style of filmStyles){
 for(let a=0;a<filmStyles.length;a++)for(let b=a+1;b<filmStyles.length;b++){
   const first=signatures.get(filmStyles[a]),second=signatures.get(filmStyles[b])
   assert.notEqual(first[0].kind,second[0].kind);assert.notEqual(first[0].entry,second[0].entry);assert.notEqual(first[0].signature,second[0].signature)
-  const difference=first.reduce((sum,pose,index)=>sum+Math.hypot(pose.x-second[index].x,pose.y-second[index].y)+Math.abs(pose.rotation-second[index].rotation)+Math.abs(pose.depth-second[index].depth)*.01,0)/first.length
+  const difference=first.reduce((sum,pose,index)=>sum+Math.hypot(pose.x-second[index].x,pose.y-second[index].y)+Math.abs(pose.rotation-second[index].rotation)+Math.abs(pose.size-second[index].size)+Math.abs(pose.depth-second[index].depth)*.01,0)/first.length
   assert(difference>.012,`${filmStyles[a]} / ${filmStyles[b]}: indistinguishable visual signatures`)
 }
-const showcase=[0,1].map(role=>filmPose('产品橱窗',3,3.6,16/9,1,role,1,720))
-assert(Math.abs(showcase[0].y-showcase[1].y)<.04,'showcase remains an even two-card display')
-const kinetic=[0,1,2,3].map(role=>filmPose('动感快切',3,3.6,16/9,1,role,1,720))
-for(let role=1;role<kinetic.length;role++){assert(kinetic[role].x>kinetic[role-1].x&&kinetic[role].y<kinetic[role-1].y,'kinetic cards form a readable staggered sequence');assert(kinetic[role].rotation*kinetic[role-1].rotation<0,'kinetic cards alternate yaw')}
-const constellation=[0,1,2].map(role=>filmPose('星河梦境',3,3.6,16/9,1,role,1,720))
-assert(Math.max(...constellation.map(pose=>pose.depth))-Math.min(...constellation.map(pose=>pose.depth))>=2,'constellation requires visible depth hierarchy')
+for(const style of filmStyles)for(const photoCount of [1,2,6,20]){
+  const pose=filmPose(style,3,3.6,16/9,1,0,1,720,photoCount)
+  assert.equal(pose.count,1,`${style}: album size cannot enable companion cards`)
+  assert.deepEqual(pose.photos,[0],`${style}: only the selected photo leaves its tree home`)
+  assert(Math.abs(pose.targetX)<1e-8,`${style}: the held photo uses the centred single-photo stage`)
+}
 const spring=[];for(let frame=0;frame<=180;frame++)spring.push(springProgress(frame/180))
 assert.equal(spring[0],0);assert.equal(spring.at(-1),1);assert(Math.max(...spring)>1.015&&Math.max(...spring)<1.09,'entrance overshoot remains gentle')
 let velocity=0;for(let frame=1;frame<spring.length;frame++){const next=(spring[frame]-spring[frame-1])*180;assert(Math.abs(next-velocity)<.85,'spring velocity changes smoothly');velocity=next}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { resolveGalleryInteraction, resolveGalleryStep } from '../src/gallery-interaction.js'
+import { setupFilmGallery } from './debug-film.mjs'
 
 const gallerySource = readFileSync(new URL('../src/gallery.js', import.meta.url), 'utf8')
 
@@ -108,6 +109,41 @@ test('opened priority cannot invent a hit outside the opened card bounds', () =>
   addPickingCard(context, 'visible-card', 0, 1)
   addPickingCard(context, 'opened-card', 1, 2).group.position.x = 10
   assert.equal(galleryFunction('visibleHit', context)(context.camera, 0, 0), 'visible-card')
+})
+
+test('tapById opens the visible target rather than recasting an overlapping frame near its edge', () => {
+  const state = setupFilmGallery('经典环绕', 390, 844, { ratios: [1, 1] })
+  try {
+    const { gallery, camera } = state
+    gallery.setDirector({ enabled: false })
+    const [front, target] = gallery.root.children
+    state.tree.rotation.set(0, 0, 0)
+    camera.position.set(0, 0, 5); camera.lookAt(0, 0, 0); camera.updateMatrixWorld(true)
+    for (const group of [front, target]) { group.position.set(0, 0, 0); group.quaternion.identity(); group.scale.setScalar(1) }
+    front.position.z = .3
+    target.position.x = .18
+    gallery.root.updateWorldMatrix(true, true)
+    const edge = new T.Vector3(-.54, 0, .016).applyMatrix4(target.matrixWorld).project(camera)
+    assert.equal(gallery.hitAt(camera, edge.x, edge.y), '0', 'a second raycast would select the overlapping front photo')
+    assert.equal(typeof gallery.tapById, 'function')
+    assert.equal(gallery.tapById('1'), true)
+    assert.equal(gallery.isOpen(), true)
+    const assertLayer = (group, layer) => group.traverse(object => assert.equal(object.layers.mask, 1 << layer))
+    assertLayer(target, 2); assertLayer(front, 1)
+    assert.equal(target.children[0].children[0].visible, false, 'opened target keeps its transparent shadow hidden')
+    for (const invalid of [false, null, undefined, '', 'missing']) {
+      assert.equal(gallery.tapById(invalid), false)
+      assert.equal(gallery.isOpen(), true)
+      assertLayer(target, 2)
+    }
+    assert.equal(gallery.tapById('0'), true)
+    assertLayer(target, 1); assertLayer(front, 2)
+    assert.equal(target.children[0].children[0].visible, true)
+    assert.equal(gallery.tapById('0'), true)
+    assert.equal(gallery.isOpen(), false)
+    assertLayer(front, 1)
+    assert.equal(front.children[0].children[0].visible, true)
+  } finally { state.gallery.dispose() }
 })
 
 test('home picking resets the ray to layer 1 and excludes opened layer 2', () => {

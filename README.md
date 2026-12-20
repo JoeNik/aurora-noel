@@ -41,8 +41,9 @@ pnpm preview
 
 ## 部署
 
-### Cloudflare Pages
+### Cloudflare Pages（当前线上）
 
+- 线上地址：https://aurora-noel.pages.dev
 - 分享存储：Cloudflare KV（绑定名 `GIFTS_KV`），免费额度 1GB，链接保留 30 天
 - 自动清理：`cleanup/` 下的 Cron Worker 每天检查并删除超过 30 天的分享
 - 后端：`functions/api/gift.js`
@@ -50,7 +51,7 @@ pnpm preview
 
 ```sh
 npm run build
-npx wrangler pages deploy dist --project-name <你的 Pages 项目名> --branch main
+npx wrangler pages deploy dist --project-name aurora-noel --branch main
 npx wrangler deploy --config cleanup/wrangler.toml
 ```
 

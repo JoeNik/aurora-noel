@@ -1,6 +1,7 @@
-export const idleHand = { x: .5, y: .5, present: false, gesture: 'idle' }
+export const idleHand = { x: .5, y: .5, palmX: .5, palmY: .5, present: false, tracked: false, lastSeen: null, gesture: 'idle', pinchGap: null }
 
 const fingers = [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]]
+const palmLandmarks = [0, 5, 9, 13, 17]
 const trackingGraceMs = 700
 
 // 进入某手势需要持续的时间；只做最小限度的去抖，保证跟手
@@ -34,7 +35,11 @@ export function createHandTracker() {
       gap = null
       palmSize = null
       missingFrames++
-      if (missingFrames >= 4 && now - lastSeen > trackingGraceMs) current = idleHand
+      if (missingFrames >= 4 && now - lastSeen > trackingGraceMs) {
+        current = { ...idleHand, lastSeen: Number.isFinite(lastSeen) ? lastSeen : null, pinchGap: null }
+      } else {
+        current = { ...current, tracked: false, pinchGap: null }
+      }
       return current
     }
     lastSeen = now
@@ -98,12 +103,19 @@ export function createHandTracker() {
 
     const x = Math.min(1, Math.max(0, 1 - marks[8].x))
     const y = Math.min(1, Math.max(0, marks[8].y))
-    const smoothing = current.present && current.gesture !== 'fist' ? .38 : 1
+    const palmX = Math.min(1, Math.max(0, 1 - palmLandmarks.reduce((sum, index) => sum + marks[index].x, 0) / palmLandmarks.length))
+    const palmY = Math.min(1, Math.max(0, palmLandmarks.reduce((sum, index) => sum + marks[index].y, 0) / palmLandmarks.length))
+    const smoothing = current.present && current.tracked && current.gesture !== 'fist' ? .38 : 1
     current = {
       x: current.x + (x - current.x) * smoothing,
       y: current.y + (y - current.y) * smoothing,
+      palmX: current.palmX + (palmX - current.palmX) * smoothing,
+      palmY: current.palmY + (palmY - current.palmY) * smoothing,
       present: true,
+      tracked: true,
+      lastSeen: now,
       gesture,
+      pinchGap: gesture === 'pinch' && Number.isFinite(gap) ? gap : null,
     }
     return current
   }

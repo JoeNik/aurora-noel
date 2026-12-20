@@ -1,0 +1,89 @@
+{
+  "scope": "desktop-frames",
+  "startedAt": "2026-12-20T06:35:04.403Z",
+  "visuals": [],
+  "frames": [
+    {
+      "label": "冰透取景框",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "rect": [
+        559.4462207012634,
+        215.56224477808456,
+        719.8831731959218,
+        478.2610482388232
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-ice-1280.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "彩墨泼彩",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "rect": [
+        547.4478503959963,
+        215.56309423209183,
+        731.6400843440931,
+        482.60430332101697
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-ink-1280.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "圣诞松针",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "rect": [
+        556.0368681154479,
+        213.36058264833542,
+        723.1143553749712,
+        482.45326144734145
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-pine-1280.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "奶油拍立得",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "rect": [
+        556.9205017722414,
+        201.04241345275622,
+        722.4010753880004,
+        485.2192835212284
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-print-1280.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "红金雪夜",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "rect": [
+        556.9263116773778,
+        213.04557108136717,
+        722.3937251930479,
+        481.8663052179725
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-night-1280.png",
+      "openedByCanvasClick": true
+    }
+  ],
+  "exports": [],
+  "networkWrites": [],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "rejectedExternal": [],
+  "ok": true,
+  "finishedAt": "2026-12-20T06:36:58.880Z"
+}

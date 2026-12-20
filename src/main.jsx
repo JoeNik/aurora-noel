@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Aperture, ArrowUpRight, Check, CircleHelp, Copy, Gift, Hand, ImagePlus, Images,
@@ -6,13 +6,16 @@ import {
   TreePine, Upload, X, Clapperboard, Film, SkipForward, Square, ChevronLeft, ChevronRight,
 } from 'lucide-react'
 import { dateCountdown, localRead, localWrite, photoStorage } from './data'
-import { defaultTrack, useSound } from './sound'
+import { defaultTrack, silentMode, useSound } from './sound'
 import { HandController } from './hand'
 import { Intro } from './intro'
 import { createShareLink, loadGift, loadGiftAudio } from './share'
 import { coverCrop, normalizeAdjustment, photoRatio, photoShapes } from './photo-adjustment'
 import { filmPaces, filmTimeline } from './film-timeline'
+import { planFilmExport } from './film-export'
 import { createExportSession, waitForFrames } from './export-session'
+import { createBurstHold } from './burst-control'
+import { chooseRecordingMime, extensionForMime, transcodeToMp4 } from './mp4-transcode'
 import './styles.css'
 
 const lite=new URLSearchParams(location.search).has('lite')
@@ -27,6 +30,13 @@ const presets=[
   {id:'retro',name:'复古红绿',settings:{primary:'#f6c56e',accent:'#ef5360',particles:5400,boxes:360,bells:340,box1:'#a52637',box2:'#286447',bellColor:'#e9b856',glow:.34,sky:'#23332c'}},
   {id:'rose',name:'玫瑰金梦境',settings:{primary:'#ffd0cb',accent:'#f5a4c3',particles:7000,boxes:210,bells:300,box1:'#a85165',box2:'#79607d',bellColor:'#f3c2ab',glow:.52,sky:'#35233c'}},
   {id:'night',name:'极夜霓虹',settings:{primary:'#8bfff0',accent:'#bd8bff',particles:9500,boxes:160,bells:390,box1:'#622c73',box2:'#176d72',bellColor:'#68e8df',glow:.7,sky:'#101d49'}},
+]
+const frameChoices=[
+  {id:'细金线',label:'冰透取景框',material:'ice',description:'冰晶薄边，冷光沿窗沿轻亮'},
+  {id:'无框悬浮',label:'彩墨泼彩',material:'ink',description:'暖红、金与松绿短笔触与墨点停在画外'},
+  {id:'曜石黑',label:'圣诞松针',material:'pine',description:'松针绿、暖金与少量浆果红点缀框外'},
+  {id:'拍立得',label:'奶油拍立得',material:'polaroid',description:'柔暖纸面与更宽的签名留白'},
+  {id:'雾面银',label:'红金雪夜',material:'night',description:'酒红薄框，金色星点落在四边'},
 ]
 const emptyHand={x:.5,y:.5,present:false,gesture:'idle'}
 const defaultDirectorOptions={style:'极光造树',pace:'normal',photoSeconds:4.5,sceneSeconds:12,shuffle:false,photos:true,codePanel:true,music:false,showName:false,presets:['retro']}
@@ -92,7 +102,13 @@ function Settings({settings,setSettings,mode,setMode,sound,floatTree,setFloatTre
     </section>
     <section className="panel-section">
       <h3>相框样式</h3>
-      <label className="export-field">相框样式<select value={frameStyle} onChange={event=>setFrameStyle(event.target.value)}>{['细金线','无框悬浮','曜石黑','拍立得','雾面银'].map(label=><option key={label}>{label}</option>)}</select></label>
+      <div className="frame-picker" role="group" aria-label="相框样式">
+        {frameChoices.map(option=><button type="button" className="frame-choice" key={option.id} aria-pressed={frameStyle===option.id} onClick={()=>setFrameStyle(option.id)}>
+          <span className={'frame-sample '+option.material} aria-hidden="true"><svg className="frame-sample-art" viewBox="0 0 90 60" preserveAspectRatio="xMidYMid slice"><path fill="#d7c49c" d="M0 60 35 22l17 17 12-12 26 33z"/><path fill="#284538" d="M0 60V40l22-21 31 41z"/><circle cx="66" cy="16" r="7" fill="#f0d7a4"/></svg></span>
+          <Check className="frame-choice-check" size={14} aria-hidden="true"/>
+          <strong>{option.label}</strong><span>{option.description}</span>
+        </button>)}
+      </div>
     </section>
     <section className="panel-section">
       <h3>展示模式</h3>
@@ -309,8 +325,9 @@ function Gallery({items,upload,remove,adjust,notice,readOnly}) {
   </div>
 }
 
-function ExportPanel({options,setOptions,exporting,progress,notice,start,cancel,directorOptions,setDirectorOptions}) {
+function ExportPanel({options,setOptions,exporting,progress,notice,start,cancel,directorOptions,setDirectorOptions,photoCount,fallback,onSaveFallback}) {
   const set=(key,value)=>setOptions(previous=>({...previous,[key]:value}))
+  const plan=options.content==='film'?planFilmExport(options.duration,directorOptions,photoCount):null
   return <section className="panel-section export-panel">
     <label className="export-field">时长<select value={[5,10,15,30,60].includes(options.duration)?options.duration:'custom'} onChange={event=>set('duration',event.target.value==='custom'?Math.max(61,options.duration):Number(event.target.value))}>{[5,10,15,30,60].map(value=><option key={value} value={value}>{value} 秒</option>)}<option value="custom">自定义</option></select></label>
     {![5,10,15,30,60].includes(options.duration)&&<input className="text-field" type="number" min="1" max="600" value={options.duration} aria-label="自定义导出时长" onChange={event=>set('duration',Math.max(1,Math.min(600,Number(event.target.value)||1)))}/>}
@@ -318,8 +335,11 @@ function ExportPanel({options,setOptions,exporting,progress,notice,start,cancel,
     <label className="export-field">帧率<select value={options.fps} onChange={event=>set('fps',Number(event.target.value))}><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
     <label className="export-field">内容<select value={options.content} onChange={event=>set('content',event.target.value)}><option value="current">当前画面</option>{presets.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}<option value="film">氛围大片自动播放</option><option value="all">依次轮播所有布置</option></select></label>
     {options.content==='film'&&<><label className="export-field">影片风格<select value={directorOptions.style} onChange={event=>setDirectorOptions(v=>({...v,style:event.target.value}))}>{['极光造树','温柔慢镜','经典环绕','产品橱窗','动感快切','星河梦境'].map(value=><option key={value}>{value}</option>)}</select></label><label className="export-field">节奏<select value={directorOptions.pace} onChange={event=>setDirectorOptions(v=>({...v,pace:event.target.value}))}>{[['slow','慢'],['normal','标准'],['fast','快'],['extreme','极快']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label></>}
-    <label className="check-control"><input type="checkbox" checked={options.music} onChange={event=>set('music',event.target.checked)}/> 包含音乐</label>
-    {exporting?<><progress max="1" value={progress}/><button className="secondary" onClick={cancel}>取消导出</button></>:<button className="primary" onClick={start}>开始导出</button>}
+    {plan&&<p className="notice" role="status">本片将展示 {plan.photoCycles} / {photoCount} 张照片，保留完整进出场。</p>}
+    <label className="check-control"><input type="checkbox" checked={options.music} onChange={event=>set('music',event.target.checked)}/> 导出背景音乐（需要“播放音乐”已开启）</label>
+    {exporting&&<progress max="1" value={progress}/>}
+    {exporting?<button className="secondary" onClick={cancel}>取消导出</button>:<button className="primary" onClick={start}>开始导出</button>}
+    {fallback&&<button className="secondary" onClick={onSaveFallback}>下载原始 WebM</button>}
     {notice&&<p className="notice" role="status">{notice}</p>}
   </section>
 }
@@ -337,17 +357,17 @@ function DirectorSetup({options,onChange,onStart,onClose}) {
     <label className="check-control"><input type="checkbox" checked={options.photos} onChange={event=>set('photos',event.target.checked)}/> 照片展示</label>
     {options.style==='极光造树'&&<label className="check-control"><input type="checkbox" checked={options.codePanel!==false} onChange={event=>set('codePanel',event.target.checked)}/> 显示极光代码框</label>}
     <label className="check-control"><input type="checkbox" checked={options.showName!==false} onChange={event=>set('showName',event.target.checked)}/> 影片中显示祝福署名</label>
-    <label className="check-control"><input type="checkbox" checked={options.music} onChange={event=>set('music',event.target.checked)}/> 音乐</label>
+    <label className="check-control"><input type="checkbox" checked={false} disabled onChange={()=>{}}/> 音乐（静音）</label>
     <div className="name-actions"><button className="secondary" onClick={onClose}>返回</button><button className="primary" onClick={onStart}>开始播放</button></div>
   </div>
 }
 
 function Help() {
   return <div className="help-list">
-    <p><Mouse size={19}/><span><strong>旋转和缩放</strong>拖动画面旋转，滚轮或双指缩放。</span></p>
-    <p><Sparkles size={19}/><span><strong>星光绽放</strong>按住画面让星光散开，松手后回到树上。</span></p>
+    <p><Mouse size={19}/><span><strong>旋转、绽放和缩放</strong>左键拖动旋转并长按绽放；滚轮或双指缩放。</span></p>
+    <p><Sparkles size={19}/><span><strong>星光绽放</strong>按住“按住绽放”按钮让星光散开，松开后回到树上。</span></p>
     <p><Images size={19}/><span><strong>查看照片</strong>轻点相框可打开，悬停只会高亮。再次轻点、空白处或 Esc 可关闭，方向键切换照片。</span></p>
-    <p><Hand size={19}/><span><strong>手势控制</strong>开启摄像头后，用食指移动光标，张开手掌或捏合绽放星光。</span></p>
+    <p><Hand size={19}/><span><strong>手势控制</strong>开启摄像头后，指向相框 · 捏合打开；张掌左右旋转，上下滚动照片或缩放；握拳暂停。</span></p>
   </div>
 }
 
@@ -365,6 +385,7 @@ function App() {
   const [tracking,setTracking]=useState(false)
   const [cameraStatus,setCameraStatus]=useState('off')
   const [status,setStatus]=useState('idle')
+  const [burstHeld,setBurstHeld]=useState(false)
   const [error,setError]=useState(false)
   const [removed,setRemoved]=useState(()=>localRead(storageKeys.removed,[]))
   const [uploads,setUploads]=useState([])
@@ -374,7 +395,7 @@ function App() {
   const [directorUi,setDirectorUi]=useState(false),[directorPaused,setDirectorPaused]=useState(false),[directorSetup,setDirectorSetup]=useState(false)
   const [directorClock,setDirectorClock]=useState(0)
   const [directorOptions,setDirectorOptions]=useState(()=>({...defaultDirectorOptions,...localRead('aurora-noel:director',{} )}))
-  const directorOptionsRef=useRef(directorOptions);directorOptionsRef.current=directorOptions
+  const directorOptionsRef=useRef({...directorOptions,music:false});directorOptionsRef.current={...directorOptions,music:false}
   const liveDirector=useRef({enabled:false,paused:false,options:directorOptions})
   const directorTimeline=filmTimeline(directorClock,directorOptions)
   const filmSceneSeconds=directorTimeline.sceneSeconds
@@ -397,6 +418,12 @@ function App() {
   }
   const view=useRef(null), world=useRef(null), hand=useRef(emptyHand), audio=useRef(0), photoUrls=useRef(new Set()), photoReservation=useRef(0)
   const sound=useSound(audio)
+  const burstControl=useMemo(()=>createBurstHold(value=>{setBurstHeld(value);world.current?.setBurst(value)}),[])
+  useEffect(()=>{
+    const cancel=()=>burstControl.cancel()
+    window.addEventListener('blur',cancel)
+    return ()=>{window.removeEventListener('blur',cancel);burstControl.cancel()}
+  },[burstControl])
   const giftActive=Boolean(gift)
   const displayName=giftActive?gift.name:name
   const displayMessage=giftActive?gift.message:message
@@ -549,7 +576,7 @@ function App() {
     setCameraStatus(tracking?'off':'loading')
     setTracking(!tracking)
   }
-  const [exportOptions,setExportOptions]=useState(()=>localRead('aurora-noel:export',{duration:10,aspect:'landscape',fps:30,content:'current',music:true}))
+  const [exportOptions,setExportOptions]=useState(()=>({...localRead('aurora-noel:export',{duration:10,aspect:'landscape',fps:30,content:'current',music:true}),music:true}))
   useEffect(()=>{localWrite('aurora-noel:export',exportOptions)},[exportOptions])
   useEffect(()=>{localWrite('aurora-noel:director',directorOptions)},[directorOptions])
   useEffect(()=>{
@@ -567,21 +594,32 @@ function App() {
     frame=requestAnimationFrame(placeTitle)
     return ()=>cancelAnimationFrame(frame)
   },[directorUi])
-  const [exporting,setExporting]=useState(false),[exportProgress,setExportProgress]=useState(0),[exportNotice,setExportNotice]=useState('')
-  const recorder=useRef(null),exportTimer=useRef(null),presetTimer=useRef(null),exportStarted=useRef(0),exportSession=useRef(null),exportFinish=useRef(null)
+  const [exporting,setExporting]=useState(false),[exportProgress,setExportProgress]=useState(0),[exportNotice,setExportNotice]=useState(''),[exportFallback,setExportFallback]=useState(null)
+  const recorder=useRef(null),exportTimer=useRef(null),presetTimer=useRef(null),exportStarted=useRef(0),exportSession=useRef(null),exportFinish=useRef(null),conversionAbort=useRef(null)
   const directorHideTimer=useRef(null)
   useEffect(()=>()=>{
     exportSession.current?.cancel()
+    conversionAbort.current?.abort()
     exportFinish.current?.()
   },[])
+  function updateDirectorOptions(next){
+    const previous=directorOptionsRef.current
+    next=typeof next==='function'?next(previous):next
+    directorOptionsRef.current=next
+    setDirectorOptions(next)
+    liveDirector.current.options=next
+    if(liveDirector.current.enabled){
+      const changed={...next,presets:presets.filter(item=>next.presets.includes(item.id))}
+      world.current?.setDirector({...changed,enabled:true,paused:directorPaused})
+    }
+  }
   async function startExport() {
     if(exportSession.current)return
     const canvas=view.current?.querySelector('canvas'),exportWorld=world.current
     if(!exportWorld||!canvas?.captureStream||typeof MediaRecorder==='undefined') {setExportNotice('当前浏览器不支持视频录制，请使用最新版 Chrome、Edge 或 Safari。');return}
-    let mime
-    try { mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(type=>MediaRecorder.isTypeSupported(type)) }
-    catch { setExportNotice('当前浏览器无法查询可用的视频编码格式。');return }
+    const mime=chooseRecordingMime(MediaRecorder)
     if(!mime){setExportNotice('当前浏览器没有可用的视频编码格式。');return}
+    setExportFallback(null)
     const session=createExportSession({onError:error=>console.error('视频导出资源清理失败',error)})
     exportSession.current=session
     setExporting(true);setExportProgress(0);setExportNotice('正在准备视频画面…')
@@ -595,13 +633,14 @@ function App() {
       detachRecorder()
       const valid=session.finish()
       recorder.current=null;exportTimer.current=null;presetTimer.current=null
-      exportSession.current=null;exportFinish.current=null
+      exportSession.current=null;exportFinish.current=null;conversionAbort.current=null
       setExporting(false);setExportProgress(0)
       return valid
     }
     const stopAndRestore=()=>{
       if(exportSession.current!==session||session.finished)return
       detachRecorder()
+      conversionAbort.current?.abort()
       try {
         if(activeRecorder&&(activeRecorder.state==='recording'||activeRecorder.state==='paused'))activeRecorder.stop()
       }catch(error){session.fail();console.error('视频导出停止失败',error)}
@@ -611,7 +650,7 @@ function App() {
     try {
       const dimensions={landscape:[1920,1080],portrait:[1080,1920],square:[1080,1080]}
       const [width,height]=dimensions[exportOptions.aspect]||[Math.round(view.current.clientWidth*(window.devicePixelRatio||1)),Math.round(view.current.clientHeight*(window.devicePixelRatio||1))]
-      const previousSettings=settings,previousShowcase=showcase,previousUiOptions=directorOptions
+      const previousSettings=settings,previousShowcase=showcase,previousUiOptions=directorOptionsRef.current
       const previousLiveDirector={...liveDirector.current}
       const previousWorldDirector=exportWorld.getDirectorState()
       const previousDirectorOptions=previousWorldDirector?.options||liveDirector.current.options
@@ -622,7 +661,7 @@ function App() {
         options:previousDirectorOptions,
         ui:directorUi,
       }
-      let recorderOwnedDirector=false,directorChanged=false,restoreSize=null,restored=false
+      let recorderOwnedDirector=false,directorChanged=false,restoreSize=null,restored=false,audioTrackPreferenceBefore=false
       const restore=()=>{
         if(restored)return
         restored=true
@@ -677,23 +716,32 @@ function App() {
       }
       setShowcase(value=>({...value,enabled:exportOptions.content==='all'}))
       const recordingFilm=exportOptions.content==='film'||previousDirectorState.enabled
+      let plan
       if(recordingFilm){
         // Scene presets are already ordered objects; UI presets are IDs.
-        const filmOptions=previousDirectorState.enabled?previousDirectorOptions:directorOptions
-        const selected=previousDirectorState.enabled
+        const reuseDirector=exportOptions.content!=='film'&&previousDirectorState.enabled
+        const filmOptions=reuseDirector?previousDirectorOptions:previousUiOptions
+        plan=exportOptions.content==='film'
+          ? planFilmExport(exportOptions.duration,filmOptions,photos.length)
+          : {duration:Math.max(1,Number(exportOptions.duration)||1),options:filmOptions}
+        const selected=reuseDirector
           ? previousWorldDirector.presets
           : filmOptions.presets.map(id=>presets.find(item=>item.id===id)).filter(Boolean)
         recorderOwnedDirector=!previousDirectorState.enabled;directorChanged=true
         liveDirector.current={...liveDirector.current,enabled:true,paused:false,clock:0}
-        exportWorld.setDirector({...filmOptions,enabled:true,paused:false,presets:selected})
+        exportWorld.setDirector({...plan.options,enabled:true,paused:false,presets:selected})
         exportWorld.restoreDirectorClock(0);exportWorld.pauseDirector(false)
         lastTitleScene.current=0;lastTitleStage.current='opening'
         setDirectorClock(0);setDirectorPaused(false);setDirectorUi(true)
       }
-      const duration=Math.max(1,Number(exportOptions.duration)||1)
+      const duration=plan?.duration??Math.max(1,Number(exportOptions.duration)||1)
       exportWorld.setExportMood({duration,name:displayName||'Merry Christmas',message:displayMessage})
       await waitForFrames(session,requestAnimationFrame,cancelAnimationFrame,2)
       if(session.cancelled||session.finished||exportSession.current!==session)return
+      if(exportOptions.music){
+        const started=await sound.startForCapture()
+        if(!started){session.fail();stopAndRestore();setExportNotice('请先在页面音乐开关启动音乐，再导出带音乐的视频。');return}
+      }
       stream=canvas.captureStream(Number(exportOptions.fps)||30)
       session.trackStream(stream)
       if(exportOptions.music) {
@@ -703,6 +751,7 @@ function App() {
       }
       const chunks=[]
       activeRecorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:exportOptions.fps>=60?48_000_000:32_000_000})
+      const recordedMime=activeRecorder.mimeType||mime
       recorder.current=activeRecorder
       activeRecorder.ondataavailable=event=>{if(!session.finished&&event.data.size)chunks.push(event.data)}
       activeRecorder.onerror=()=>{
@@ -710,33 +759,53 @@ function App() {
         session.fail();stopAndRestore()
         setExportNotice('视频编码发生错误，已恢复画面；请降低帧率或更换浏览器后重试。')
       }
-      activeRecorder.onstop=()=>{
+      activeRecorder.onstop=async()=>{
         if(session.finished||exportSession.current!==session)return
+        for(const timer of [exportTimer,presetTimer]){
+          if(timer.current===null)continue
+          clearInterval(timer.current);session.untrackTimer(timer.current,clearInterval);timer.current=null
+        }
         if(!stopRequested){session.fail();setExportNotice('视频编码提前中断，已恢复画面；请更换浏览器后重试。')}
-        const wasFailed=session.failed,valid=complete()
-        if(wasFailed&&!session.cancelled)setExportNotice('视频导出失败，未生成文件；请更换浏览器后重试。')
-        if(!valid){
-          chunks.length=0
+        if(session.failed||session.cancelled){complete();chunks.length=0;return}
+        const blob=chunks.length?new Blob(chunks,{type:recordedMime}):null
+        chunks.length=0
+        if(!blob||blob.size<1024){session.fail();complete();setExportNotice('导出未生成有效视频数据，请尝试降低帧率或使用其他浏览器。');return}
+        const filename=`aurora-noel-${exportOptions.content}-${width}x${height}-${new Date().toISOString().slice(0,10)}`
+        let output=blob
+        const recordedExtension=extensionForMime(recordedMime)
+        const controller=recordedExtension==='webm'?new AbortController():null
+        if(controller)conversionAbort.current=controller
+        try{
+          if(recordedExtension==='webm'){setExportNotice('视频已录制，正在本机转换为 MP4…');setExportProgress(0)}
+          output=await transcodeToMp4(blob,{signal:controller?.signal,onProgress:value=>{
+            if(controller&&exportSession.current===session&&!session.finished){setExportProgress(value);setExportNotice(`正在本机转换 MP4：${Math.round(value*100)}%`)}
+          }})
+        }catch(error){
+          if(controller?.signal.aborted||session.cancelled||session.finished){complete();return}
+          if(recordedExtension==='webm')setExportFallback({blob,filename:`${filename}.webm`})
+          complete()
+          setExportNotice(recordedExtension==='webm'?`本机 MP4 转换失败：${error.message}。可下载原始 WebM。`:'录制文件未通过 MP4 容器校验，未生成下载。')
           return
         }
-        const blob=chunks.length?new Blob(chunks,{type:mime}):null
-        chunks.length=0
-        if(blob&&blob.size>=1024) {
-          let url,link
-          try {
-            url=URL.createObjectURL(blob);link=document.createElement('a')
-            link.href=url;link.download=`aurora-noel-${exportOptions.content}-${width}x${height}-${new Date().toISOString().slice(0,10)}.${mime.includes('mp4')?'mp4':'webm'}`
-            document.body.append(link);link.click();setExportNotice('视频已导出。')
-          }catch(error){setExportNotice('视频文件无法下载，请更换浏览器后重试。');console.error('视频下载失败',error)}
-          finally{link?.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),30000)}
-        }else setExportNotice('导出未生成有效视频数据，请尝试降低帧率或使用其他浏览器。')
+        if(session.finished||session.cancelled||exportSession.current!==session)return
+        const outputExtension=extensionForMime(output.type)
+        if(!outputExtension||(outputExtension==='mp4'&&!/^video\/mp4(?:;|$)/i.test(output.type))){session.fail();complete();setExportNotice('转码器返回了无效的视频格式，未生成文件。');return}
+        const valid=complete()
+        if(!valid)return
+        let url,link
+        try{
+          url=URL.createObjectURL(output);link=document.createElement('a');link.href=url
+          link.download=`${filename}.${outputExtension}`
+          document.body.append(link);link.click();setExportNotice('视频已导出。')
+        }catch(error){setExportNotice('视频文件无法下载，请重试。');console.error('视频下载失败',error)}
+        finally{link?.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),30000)}
       }
       activeRecorder.start(250)
       if(session.finished||exportSession.current!==session)return
       setExportNotice('');exportStarted.current=Date.now()
       const durationMs=duration*1000
       exportTimer.current=setInterval(()=>{
-        if(session.finished||exportSession.current!==session)return
+        if(stopRequested||session.finished||exportSession.current!==session)return
         const progress=Math.min(1,(Date.now()-exportStarted.current)/durationMs);setExportProgress(progress)
         if(progress>=1&&!stopRequested){
           stopRequested=true
@@ -758,21 +827,18 @@ function App() {
     exportFinish.current?.()
     setExportNotice('已取消视频导出。')
   }
-  function updateDirectorOptions(next){
-    const previous=directorOptionsRef.current
-    next=typeof next==='function'?next(previous):next
-    directorOptionsRef.current=next
-    setDirectorOptions(next)
-    liveDirector.current.options=next
-    if(liveDirector.current.enabled&&previous.codePanel!==next.codePanel){
-      world.current?.setDirector({codePanel:next.codePanel})
-    }
+  function saveExportFallback(){
+    const fallback=exportFallback
+    if(!fallback||fallback.blob.type.split(';',1)[0]!=='video/webm')return
+    let url,link
+    try{url=URL.createObjectURL(fallback.blob);link=document.createElement('a');link.href=url;link.download=fallback.filename;document.body.append(link);link.click()}
+    catch(error){setExportNotice('WebM 文件无法下载，请重试。');console.error('WebM 下载失败',error)}
+    finally{link?.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),30000)}
   }
   function startDirector(){
     const selectedOptions=directorOptions.presets.length?directorOptions:{...directorOptions,presets:['original']}
     liveDirector.current={...liveDirector.current,enabled:true,paused:false,options:selectedOptions}
     if(!directorOptions.presets.length)setDirectorOptions(selectedOptions)
-    if(directorOptions.music&&!sound.playing)sound.toggle()
     const selected=presets.filter(item=>directorOptions.presets.includes(item.id))
     if(directorOptions.shuffle)selected.sort(()=>Math.random()-.5)
     lastTitleScene.current=0;lastTitleStage.current='opening';setDirectorClock(0)
@@ -796,11 +862,9 @@ function App() {
     window.addEventListener('keydown',onKey)
     return ()=>{window.removeEventListener('pointermove',wake);window.removeEventListener('touchstart',wake);window.removeEventListener('keydown',wake);window.removeEventListener('keydown',onKey);clearTimeout(directorHideTimer.current);document.body.classList.remove('director-awake')}
   },[directorUi,panel,showcase])
-  const gestureLabel={idle:'静待星光',burst:'绽放',hover:'悬停'}[status]
-  return <div className={'app'+(directorUi?' is-director':'')+(directorUi&&directorPaused?' is-director-paused':'')+(status==='photo-open'?' is-photo-open':'')} data-lite={lite} onPointerMove={wakeDirectorControls} onPointerDownCapture={event=>{
-    if(!event.target.closest('[data-sound-toggle]'))sound.unlock()
-  }}>
-    <audio ref={sound.element} src={defaultTrack} crossOrigin="anonymous" preload="auto" loop/>
+  const gestureLabel={idle:'静待星光',burst:'绽放',hover:'悬停',rotate:'旋转圣诞树',scroll:'滚动',click:'打开照片',paused:'握拳暂停','burst-hold':'绽放','burst-release':'静待星光'}[status]
+  return <div className={'app'+(directorUi?' is-director':'')+(directorUi&&directorPaused?' is-director-paused':'')+(status==='photo-open'?' is-photo-open':'')} data-lite={lite} onPointerMove={wakeDirectorControls}>
+    <audio ref={sound.element} src={defaultTrack} crossOrigin="anonymous" preload="none" loop muted={silentMode}/>
       <div className="world" ref={view}>
         {directorUi&&directorOptions.style==='极光造树'&&directorOptions.codePanel!==false&&<output className="film-code-panel" aria-label="影片代码运行进度"/>}
       </div>
@@ -841,7 +905,7 @@ function App() {
           </div>
         </div>
       </main>
-      {directorUi&&!(directorUi&&directorOptions.style==='极光造树')&&directorTimeline.stage==='playing'&&<section className="film-title" style={{'--scene-duration':`${filmSceneSeconds/titlePace}s`}} aria-live="polite" key={directorTimeline.sceneIndex}>
+      {directorUi&&!(directorUi&&directorOptions.style==='极光造树')&&directorTimeline.stage==='playing'&&<section className={'film-title film-title-'+directorOptions.style} style={{'--scene-duration':`${filmSceneSeconds/titlePace}s`}} aria-live="polite" key={directorTimeline.sceneIndex}>
         <p>Aurora Noël <span>·</span> {['雪夜初临','星光漫游','炉火团圆','许愿时刻','圣诞清晨'][directorTimeline.sceneIndex%5]}</p>
         {directorOptions.showName!==false&&<><h2 className="film-script">{displayName||'今夜有你'}</h2><div className="film-wish">{displayMessage}</div></>}
       </section>}
@@ -864,9 +928,11 @@ function App() {
       </div>}
       <footer className="footer">
         <div className="quick-hints">
-          <span><Mouse size={15}/><span className="mouse-text">拖动旋转 · 滚轮缩放</span><span className="touch-text">拖动旋转 · 双指缩放</span></span>
+          <span><Mouse size={15}/><span className="mouse-text">左键拖动旋转 · 长按绽放 · 滚轮缩放</span><span className="touch-text">拖动旋转 · 双指缩放</span></span>
           <i/>
-          <span><Sparkles size={15}/>按住绽放</span>
+          <button type="button" className="burst-hold" aria-pressed={burstHeld} onPointerDown={burstControl.pointerDown} onPointerUp={burstControl.pointerUp} onPointerCancel={burstControl.cancel} onLostPointerCapture={burstControl.cancel} onPointerLeave={burstControl.pointerLeave} onKeyDown={burstControl.keyDown} onKeyUp={burstControl.keyUp} onBlur={burstControl.cancel}><Sparkles size={15}/>{burstHeld?'正在绽放 · 松开收起':'按住绽放'}</button>
+          <i/>
+          <span><Hand size={15}/>指向相框 · 捏合打开 · 张掌左右旋转 · 上下滚动 · 握拳暂停</span>
         </div>
         <button className="help-button" onClick={()=>setPanel('help')}><CircleHelp size={17}/><span>操作指南</span></button>
       </footer>
@@ -875,13 +941,13 @@ function App() {
       {panel&&<Panel key={panel} kind={panel} close={()=>setPanel(null)}>
         {panel==='settings'&&<Settings settings={settings} setSettings={setSettings} mode={mode} setMode={setMode} sound={sound} floatTree={floatTree} setFloatTree={setFloatTree} showcase={showcase} setShowcase={setShowcase} frameStyle={frameStyle} setFrameStyle={setFrameStyle}/>}
         {panel==='gallery'&&<Gallery items={photos} upload={uploadPhotos} remove={deletePhoto} adjust={adjustPhoto} notice={notice} readOnly={giftActive}/>}
-        {panel==='export'&&<ExportPanel options={exportOptions} setOptions={setExportOptions} exporting={exporting} progress={exportProgress} notice={exportNotice} start={startExport} cancel={cancelExport} directorOptions={directorOptions} setDirectorOptions={setDirectorOptions}/>}
-        {panel==='director'&&<DirectorSetup options={directorOptions} onChange={updateDirectorOptions} onClose={()=>{setPanel(null);if(directorSetup)setDirectorSetup(false)}} onStart={startDirector}/> }
+        {panel==='export'&&<ExportPanel options={exportOptions} setOptions={setExportOptions} exporting={exporting} progress={exportProgress} notice={exportNotice} start={startExport} cancel={cancelExport} directorOptions={directorOptions} setDirectorOptions={updateDirectorOptions} photoCount={photos.length} fallback={exportFallback} onSaveFallback={saveExportFallback}/>}
+        {panel==='director'&&<DirectorSetup options={directorOptions} onChange={updateDirectorOptions} onClose={()=>{setPanel(null);if(directorSetup)setDirectorSetup(false);if(directorUi)setDirectorPaused(false)}} onStart={startDirector}/> }
         {panel==='name'&&<BlessingForm name={name} message={message} photos={uploads} removed={removed} audioFile={sound.file} audioTitle={sound.title} onSave={saveBlessing} onClose={()=>setPanel(null)}/>}
         {panel==='help'&&<Help/>}
       </Panel>}
     </>}
-    {intro&&<Intro name={displayName} message={displayMessage} blocked={sound.blocked} onUnlock={sound.unlock} onReveal={()=>setRevealing(true)} onFinish={()=>setIntro(false)}/>} 
+    {intro&&<Intro name={displayName} message={displayMessage} blocked={sound.blocked} onUnlock={()=>{}} onReveal={()=>setRevealing(true)} onFinish={()=>setIntro(false)}/>}
   </div>
 }
 createRoot(document.getElementById('root')).render(<App/>)

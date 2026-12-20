@@ -1,0 +1,165 @@
+{
+  "scope": "frames",
+  "startedAt": "2026-12-20T09:09:29.043Z",
+  "visuals": [],
+  "frames": [
+    {
+      "label": "冰透取景框",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "rect": [
+        528.3227303615957,
+        215.0733602753607,
+        750.8296176480583,
+        481.76085022852607
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-ice-1280.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "彩墨泼彩",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "rect": [
+        511.6682751268138,
+        215.07353031411623,
+        767.2340478512136,
+        487.79831588633385
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-ink-1280.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "圣诞松针",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "rect": [
+        523.6015901311011,
+        212.0182750420712,
+        755.4032864713813,
+        487.5827635249693
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-pine-1280.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "奶油拍立得",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "rect": [
+        524.8157928772674,
+        199.57827305204046,
+        754.3304056766171,
+        486.7805441426659
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-print-1280.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "红金雪夜",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "rect": [
+        524.8672389831565,
+        211.58323603795185,
+        754.3049303879682,
+        486.7074781275463
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-night-1280.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "冰透取景框",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rect": [
+        91.70971821266701,
+        287.39746409829365,
+        298.18438185276176,
+        535.3549721107585
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-ice-390.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "彩墨泼彩",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rect": [
+        76.36379608042651,
+        287.39715407837275,
+        313.4877587555318,
+        540.9952105037557
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-ink-390.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "圣诞松针",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rect": [
+        87.3923556607324,
+        284.55780305895917,
+        302.48913646399154,
+        540.8006656475251
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-pine-390.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "奶油拍立得",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rect": [
+        88.43174333218703,
+        272.998564112481,
+        301.44181774317076,
+        540.0284637330077
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-print-390.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "红金雪夜",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rect": [
+        88.41708145528509,
+        284.1512160585065,
+        301.4351913986408,
+        540.0686025319319
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-night-390.png",
+      "openedByCanvasClick": true
+    }
+  ],
+  "exports": [],
+  "networkWrites": [],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "rejectedExternal": [],
+  "albumUnchanged": true,
+  "ok": true,
+  "finishedAt": "2026-12-20T09:12:52.700Z"
+}

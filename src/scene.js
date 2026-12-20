@@ -14,6 +14,10 @@ import { makeStarlace } from './starlace'
 import { createRenderCapture } from './export-session'
 import { auroraFilmState } from './film-aurora'
 import { makeFilmCodePanel } from './film-code-panel'
+import { filmDirection } from './film-direction'
+import { makeFilmAtmosphere } from './film-atmosphere'
+import { createHandInteraction } from './hand-interaction'
+import { createPointerBurstHold } from './burst-control'
 
 const TAU=Math.PI*2
 const fit=(a,b,speed,dt)=>T.MathUtils.damp(a,b,speed,dt)
@@ -173,6 +177,8 @@ export function createWorld(element, options) {
   const tree=makeTree(lite,config)
   const gallery=makeGallery(reduce,renderer)
   const starlace=makeStarlace(lite,config)
+  const filmAtmosphere=makeFilmAtmosphere({lite})
+  scene.add(filmAtmosphere.root)
   if(typeof location!=='undefined'&&location.search.includes('debug'))window.__aurora={cards:()=>gallery.debugCards(camera),layout(){const layout=gallery.screenLayout(camera),star=new T.Vector3(0,8.15,0);tree.root.localToWorld(star);star.project(camera);layout.star=[(star.x*.5+.5)*renderer.domElement.clientWidth,(-star.y*.5+.5)*renderer.domElement.clientHeight];return layout},open:()=>gallery.isOpen(),setClock(value){directorClock=Math.max(0,Number(value)||0);director={...director,enabled:true,paused:true,style:director.style||'极光造树',photoSeconds:director.photoSeconds||4.5,sceneSeconds:director.sceneSeconds||12};gallery.setDirector(director);gallery.setFilm({active:false});tree.film({enabled:true,style:'极光造树'});onDirectorClock?.(directorClock)},getClock:()=>directorClock}
   tree.root.add(gallery.root)
   gallery.root.traverse(object=>object.layers.set(1))
@@ -257,10 +263,11 @@ export function createWorld(element, options) {
   const cameraTo=new T.Vector3(),targetTo=new T.Vector3()
   const gentleTargets=[[0,3.8,47],[5,4.7,46],[-5,3.4,46],[0,7,45],[0,2.5,46]],classicTargets=[[0,4,47],[8,4.7,46],[0,7,45],[-8,3.8,46],[0,2.5,47]],productTargets=[[0,4,47],[2,3.8,46],[-2,3.5,46],[0,5.5,46],[0,3,47]],fastTargets=[[0,3.8,46],[7,5,46],[-7,3.4,46],[0,7,45],[0,2.5,46]],dreamTargets=[[0,6,48],[7,8,47],[-7,5,46],[0,10,46],[0,4,48]]
   const directorRestore={position:new T.Vector3(),target:new T.Vector3(),valid:false}
-  let interactionPause=0, pointerDownAt=null, pointerDownTime=0, pointerCard=null, dragged=false, lastHandGesture='idle', pauseBeforeDirector=false,modeBeforeDirector='tree'
+  let interactionPause=0, pointerDownAt=null, pointerDownTime=0, pointerCard=null, dragged=false, pauseBeforeDirector=false,modeBeforeDirector='tree'
+  const handInteraction=createHandInteraction()
+  let burstStyle=0,burstGesture='idle',burstHeld=false
+  const pointerBurst=createPointerBurstHold(value=>{burstHeld=value},{delay:260})
   const mouse={x:0,y:0,active:false,pinch:false}
-  let lastHandX=null,lastHandY=null,lastGesture='idle'
-  let burstStyle=0,burstGesture='idle'
   let activePointer=null
   const surface=renderer.domElement
   function coordinates(event) {
@@ -274,22 +281,24 @@ export function createWorld(element, options) {
   }
   const down=event=>{
     if(director.enabled || event.button!==0 || activePointer!==null)return
+    pointerBurst.down(event)
     activePointer=event.pointerId
     coordinates(event)
     pointerDownAt={x:event.clientX,y:event.clientY};pointerDownTime=performance.now();pointerCard=gallery.hitAt(camera,mouse.x,mouse.y);dragged=false
   }
   const up=event=>{
     if(event.pointerId!==activePointer)return
+    const longPress=pointerBurst.up(event)
     activePointer=null
     coordinates(event)
-    mouse.pinch=false
     if(dragged)interactionPause=3
-    else if(pointerDownAt&&performance.now()-pointerDownTime<400&&pointerCard===gallery.hitAt(camera,mouse.x,mouse.y)){interactionPause=3;gallery.tap(camera,mouse.x,mouse.y)}
+    else if(event.type!=='pointercancel'&&!longPress&&pointerDownAt&&performance.now()-pointerDownTime<400&&pointerCard===gallery.hitAt(camera,mouse.x,mouse.y)){interactionPause=3;gallery.tap(camera,mouse.x,mouse.y)}
     pointerDownAt=null;pointerCard=null;dragged=false
     if(event.pointerType==='touch' || event.type==='pointercancel')mouse.active=false
   }
   const leave=()=>{ mouse.active=false }
-  const blur=()=>{ activePointer=null; mouse.active=false; mouse.pinch=false }
+  const setBurst=value=>{burstHeld=Boolean(value)}
+  const blur=()=>{ pointerBurst.cancel();activePointer=null; mouse.active=false; burstHeld=false }
   const keyboard=event=>{
     if(event.key==='Escape'&&gallery.isOpen()){gallery.close();return}
     if(gallery.isOpen()&&(event.key==='ArrowLeft'||event.key==='ArrowRight')){event.preventDefault();gallery.step(event.key==='ArrowLeft'?-1:1)}
@@ -334,25 +343,27 @@ export function createWorld(element, options) {
   function tick(now) {
     if(disposed)return
     frameId=requestAnimationFrame(tick)
-    const wallDt=prev===null?1/60:Math.min(.14,Math.max(0,(now-prev)/1000))
-    const photoSeconds=filmTimeline(directorClock,director).photoSeconds
+    const elapsedDt=prev===null?1/60:Math.max(0,(now-prev)/1000)
+    const wallDt=Math.min(.14,elapsedDt)
     prev=now
     const visualPaused=director.enabled&&director.paused
     const dt=visualPaused?0:wallDt
     if(!reduce&&!director.enabled)time+=dt
     if(director.enabled){
-      directorClock=advanceFilmClock(directorClock,wallDt,director)
+      directorClock=advanceFilmClock(directorClock,captureActive?elapsedDt:wallDt,director)
       onDirectorClock?.(directorClock)
     }
     const visualTime=director.enabled?directorClock:time
     const auroraFilm=director.enabled&&director.style==='极光造树'
+    const direction=director.enabled&&!auroraFilm?filmDirection(director.style,directorClock,{...director,reduce}):null
+    filmAtmosphere.frame(direction?.scene,{active:director.enabled&&!auroraFilm,reduce})
     const showAuroraCode=auroraFilm&&director.codePanel!==false
     const auroraState=auroraFilm?auroraFilmState(directorClock,director):{buildProgress:1,bloom:0}
     filmCodePanel.frame({active:showAuroraCode,time:directorClock,aspect:camera.aspect,fov:camera.fov,state:auroraState})
     const codeMirror=element.querySelector('.film-code-panel')
     if(codeMirror&&auroraFilm){codeMirror.dataset.stage=auroraState.codeStage;codeMirror.textContent=`极光造树：${auroraState.codeStage==='build'?`树体生成 ${Math.round(auroraState.buildProgress*100)}%`:auroraState.codeStage==='orbit'?'镜头环绕，粒子铺散':`第 ${auroraState.photoIndex+1} 张照片，弹出并回到原位`}`}
     if(exportMood.active){
-      exportMood.elapsed+=dt
+      exportMood.elapsed+=visualPaused?0:captureActive?elapsedDt:dt
       const edge=Math.min(3.6,exportMood.duration*.28),openingDuration=edge*.58,closingStart=exportMood.duration-edge
       const opening=exportMood.elapsed<edge,closing=exportMood.elapsed>=closingStart
       const openingIn=T.MathUtils.smoothstep(exportMood.elapsed/Math.max(.1,openingDuration),0,1)
@@ -380,7 +391,7 @@ export function createWorld(element, options) {
     }
     if(director.enabled){
       filmOpeningTime=directorClock
-      const timeline=filmTimeline(directorClock,director)
+      const timeline=filmTimeline(directorClock,{...director,photoCount:gallery.count()})
       const sceneSeconds=timeline.sceneSeconds,slot=timeline.sceneIndex,phase=timeline.scenePhase
       const presets=director.presets?.length?director.presets:[{settings:activeConfig}]
       if(directorOrder.length&&director.presets?.length!==directorOrder.length){directorOrder.length=0;for(let i=0;i<presets.length;i++)directorOrder.push(i)}
@@ -397,17 +408,13 @@ export function createWorld(element, options) {
       if(bloom)bloom.strength=Math.min(.34,presetGlow*.42+.12)
       warm.intensity=baseWarm+.08;rim.intensity=baseRim+.06
       const style=director.style||'温柔慢镜'
-      const move=style==='温柔慢镜'?Math.min(4,Math.floor(phase*5)):Math.floor(timeline.contentTime/photoSeconds)%5
-      const cameraTargets=style==='经典环绕'?classicTargets:style==='产品橱窗'?productTargets:style==='动感快切'?fastTargets:style==='星河梦境'?dreamTargets:gentleTargets
-      const destination=cameraTargets[move]
-      const orbit=style==='经典环绕'?1:0
-      cameraTo.set(...destination)
-      if(orbit){cameraTo.x+=Math.sin(directorClock*.08)*1.2;cameraTo.z+=Math.cos(directorClock*.08)*.8}
-      cameraTo.x=T.MathUtils.clamp(cameraTo.x,-8,8)
-      cameraTo.y=T.MathUtils.clamp(cameraTo.y,1.2,9.5)
-      cameraTo.z=Math.max(40,cameraTo.z)
-      const aspectDistance=18/Math.max(.18,camera.aspect)
-      cameraTo.z=Math.max(cameraTo.z,aspectDistance)
+      if(!auroraFilm&&direction?.scene){
+        const palette=direction.scene.palette
+        sky.setTint(palette.secondary)
+        cool.color.set(palette.accent)
+        warm.color.set(palette.primary)
+        rim.color.set(palette.secondary)
+      }
       if(auroraFilm){
         const angle=reduce?.22:auroraState.orbitAngle*.36
         const radius=Math.max(camera.aspect<.8?42:29,17.6/Math.max(.18,camera.aspect))
@@ -415,24 +422,26 @@ export function createWorld(element, options) {
         const frameOffset=showAuroraCode?.24:0
         controls.target.set(Math.cos(angle)*frameOffset,1.25,-Math.sin(angle)*frameOffset)
         camera.lookAt(controls.target)
-      }else if(!visualPaused){
-        const cameraRate=1-Math.exp(-dt*(style==='动感快切'?1.2:style==='产品橱窗'?.26:.42))
-        camera.position.lerp(cameraTo,cameraRate)
-        const targetY=style==='产品橱窗'?2.4:move===3?3.3:style==='星河梦境'?3.1:2.1
-        controls.target.lerp(targetTo.set(0,targetY,0),1-Math.exp(-dt*.4))
+      }else{
+        cameraTo.set(direction.camera.x,direction.camera.y,direction.camera.z)
+        const distance=Math.hypot(cameraTo.x,cameraTo.z)
+        const fittedDistance=Math.max(distance,18/Math.max(.18,camera.aspect))
+        cameraTo.x*=fittedDistance/distance;cameraTo.z*=fittedDistance/distance
+        camera.position.copy(cameraTo)
+        controls.target.set(0,direction.camera.targetY,0)
         camera.lookAt(controls.target)
-        camera.rotation.z=style==='星河梦境'?Math.sin(directorClock*.12)*.012:fit(camera.rotation.z,0,1.8,dt)
+        camera.rotateZ(direction.camera.roll)
       }
       controls.autoRotate=false
       const nextMode=auroraFilm?'tree':style==='星河梦境'?'float':style==='经典环绕'?'tree':slot%2?'float':'tree'
       if(nextMode!==mode){mode=nextMode;directorBurst=.22}
       showcase.enabled=false
       showcase.seconds=timeline.photoSeconds
-      const shotSlot=auroraFilm?auroraState.photoIndex:timeline.photoIndex,photoPhase=auroraFilm?auroraState.photoPhase:timeline.photoPhase
-      const showPhoto=timeline.photosVisible&&(!auroraFilm||directorClock>=10.8)&&Boolean(gallery.count())
+      const shotSlot=timeline.photoIndex,photoPhase=timeline.photoPhase
+      const showPhoto=timeline.photosVisible&&(!auroraFilm||directorClock>=timeline.photoStart)&&Boolean(gallery.count())
       const photoIndex=shotSlot
-      gallery.setFilm({active:showPhoto,index:photoIndex,phase:photoPhase,side:shotSlot%2===0?-1:1,style})
-      tree.film({enabled:true,active:true,style,phase,clock:directorClock})
+      gallery.setFilm({active:showPhoto,index:photoIndex,phase:photoPhase,rhythm:direction?.photos,side:shotSlot%2===0?-1:1,style,photoCycle:timeline.photoCycle,entranceSeed:timeline.entranceSeed,entranceVariant:timeline.entranceVariant,entranceRoll:timeline.entranceRoll})
+      tree.film({enabled:true,active:true,style,phase,clock:directorClock,filmPulse:direction?.particle.pulse||0,filmFloat:direction?.tree.float||0,filmTurn:direction?.tree.turn||0,filmRoll:direction?.tree.roll||0,filmSwell:direction?.particle.swell||0})
       bokeh.visible=style!=='星河梦境'
     }else{
       filmOpeningTime=0
@@ -442,27 +451,71 @@ export function createWorld(element, options) {
     }
     if(!director.enabled){warm.intensity=fit(warm.intensity,baseWarm,2,dt);rim.intensity=fit(rim.intensity,baseRim,2,dt)}
     if(interactionPause>0)interactionPause=Math.max(0,interactionPause-dt)
-    gallery.pauseShowcase(interactionPause>0||(director.enabled&&director.paused))
+    const current=director.enabled?{present:false,tracked:false,gesture:'idle'}:hand.current
+    const handTracked=Boolean(current.present&&current.tracked!==false)
+    const handPaused=handTracked&&current.gesture==='fist'
+    if(handPaused)controls.autoRotate=false
     if(!director.enabled)controls.update()
-    const current=director.enabled?{present:false,gesture:'idle'}:hand.current
-    if(current.present&&current.gesture==='pinch'&&lastHandGesture!=='pinch')interactionPause=3
-    const handBurst=current.present&&(current.gesture==='pinch'||current.gesture==='open')
-    if(handBurst&&current.gesture!==burstGesture)burstStyle=Math.floor(Math.random()*4)+1
-    burstGesture=handBurst?current.gesture:'idle'
-    lastHandGesture=current.present?current.gesture:'idle'
-    lastHandX=current.present?current.x:null;lastHandY=current.present?current.y:null;lastGesture=current.gesture
-    const control=current.present && !mouse.pinch
-      ? {x:current.x*2-1,y:1-current.y*2,active:current.gesture!=='fist',pinch:current.gesture==='pinch',hand:true}
+    const viewport={width:renderer.domElement?.clientWidth||element.clientWidth||1,height:renderer.domElement?.clientHeight||element.clientHeight||1}
+    const layout=gallery.screenLayout?.(camera)||{photos:[]}
+    const handTargets=(layout.photos||[]).map(photo=>{
+      const [left,top,right,bottom]=photo.rect||[]
+      if(![left,top,right,bottom].every(Number.isFinite))return null
+      const width=Math.max(0,right-left),height=Math.max(0,bottom-top)
+      if(!width||!height||photo.opacity<=.02)return null
+      return {id:photo.id,x:(left+right)/(2*viewport.width),y:(top+bottom)/(2*viewport.height),width:width/viewport.width,height:height/viewport.height}
+    }).filter(Boolean)
+    const handState=handInteraction.update?handInteraction.update({...current,openedId:gallery.openedId?.()??null},now,handTargets,viewport):{targetId:null,clickId:null,rotation:0,rotating:false,mode:'idle',x:current.x??0,y:current.y??0}
+    if(handState.zoomId&&!director.enabled&&activePointer===null)gallery.setPhotoZoom(handState.zoomId,handState.zoomFactor)
+    const handCursor=element.parentElement?.querySelector?.('.hand-cursor')
+    if(handCursor){
+      handCursor.style.display=handTracked&&handState.mode!=='fist'?'block':'none'
+      handCursor.style.left=handState.x*100+'%'
+      handCursor.style.top=handState.y*100+'%'
+      handCursor.dataset.snap=handState.targetId!=null?'true':'false'
+      handCursor.dataset.rotate=handState.rotating&&!handState.scrolling?'true':'false'
+      handCursor.dataset.scroll=handState.scrolling?'true':'false'
+      handCursor.dataset.rotation=handState.rotation.toFixed(3)
+    }
+    const handCanRotate=!director.enabled&&activePointer===null&&!gallery.isOpen()&&handTracked&&handState.mode==='open'
+    const handRotation=handCanRotate?T.MathUtils.clamp(handState.rotation,-0.12,0.12):0
+    const handCanScroll=!director.enabled&&activePointer===null&&handTracked&&handState.mode==='open'
+    const handScroll=handCanScroll?(handState.scroll||0):0
+    if(handScroll&&handCanScroll){
+      interactionPause=3
+      if(gallery.isOpen())gallery.step(handScroll)
+      else{
+        const factor=handScroll>0?.88:1.12
+        cameraTo.copy(camera.position).sub(controls.target).multiplyScalar(factor)
+        cameraTo.setLength(T.MathUtils.clamp(cameraTo.length(),controls.minDistance,controls.maxDistance))
+        camera.position.copy(controls.target).add(cameraTo)
+        controls.update()
+      }
+    }
+    const handBurstActive=handTracked&&current.gesture==='open'&&activePointer===null&&!director.enabled&&!handState.scrolling
+    if(handBurstActive&&current.gesture!==burstGesture)burstStyle=1+Math.floor((Math.max(0,now)+Math.abs(current.palmX||0)*997)%3)
+    burstGesture=handBurstActive?current.gesture:'idle'
+    if(director.enabled)burstHeld=false
+    if(handState.clickId!=null&&!director.enabled&&activePointer===null){
+      interactionPause=3
+      gallery.tapById(handState.clickId)
+    }
+    const control=handTracked && activePointer===null
+      ? {x:handState.x*2-1,y:1-handState.y*2,active:handState.mode!=='fist',pinch:false,hand:true}
       : director.enabled?{x:0,y:0,active:false,pinch:false}:mouse
     directorBurst=Math.max(0,directorBurst-dt)
-    const burst=(!director.enabled&&mouse.pinch) || handBurst || directorBurst>0
+    const burst=(!director.enabled&&(burstHeld||handBurstActive)) || directorBurst>0
     spread=fit(spread,burst?1:0,burst?7.6:5.9,dt)
     if(director.enabled&&directorBurst>0)spread=Math.min(spread,.14)
     if(burst && spread>.999)spread=1
     if(!burst && spread<.0007)spread=0
     floating=fit(floating,mode==='float'?1:0,2.8,dt)
     level=fit(level,audio.current,6,dt)
-    tree.frame({time:visualTime,dt,spread,burstWidth,floating,audio:level,pixels,reduce,floatTree,snow,filmTime:directorClock,burstStyle:handBurst?burstStyle:0,buildProgress:auroraState.buildProgress,filmBloom:auroraState.bloom})
+    const treeYaw=tree.root.rotation.y
+    tree.frame({time:visualTime,dt,spread,burstWidth,floating,audio:level,pixels,reduce,floatTree,snow,filmTime:directorClock,burstStyle:handBurstActive?burstStyle:0,buildProgress:auroraState.buildProgress,filmBloom:auroraState.bloom,filmPulse:direction?.particle.pulse||0,filmFloat:direction?.tree.float||0,filmTurn:direction?.tree.turn||0,filmRoll:direction?.tree.roll||0,filmSwell:direction?.particle.swell||0})
+    if(handPaused)tree.root.rotation.y=treeYaw
+    if(handRotation)tree.root.rotation.y+=handRotation
+    gallery.pauseShowcase(interactionPause>0||handPaused||(director.enabled&&director.paused))
     tree.topper.flare.lookAt(camera.position)
     snow.material.uniforms.time.value=visualTime
     snow.material.uniforms.filmTime.value=directorClock
@@ -470,6 +523,7 @@ export function createWorld(element, options) {
     snow.material.uniforms.film.value=director.enabled?1:0
     snow.material.uniforms.rate.value=director.enabled?.55:1
     magic.material.uniforms.time.value=visualTime
+    magic.material.uniforms.strength.value=direction?.particle? .45+direction.particle.pulse*1.8:1
     bokeh.material.uniforms.time.value=director.enabled?directorClock:time
     if(bokeh.visible){
       for(let i=0;i<bokehSeeds.length;i++){
@@ -479,13 +533,13 @@ export function createWorld(element, options) {
       }
       bokeh.geometry.attributes.position.needsUpdate=true
     }
-    bokeh.material.uniforms.strength.value=director.enabled?.30:.13
+    bokeh.material.uniforms.strength.value=direction?.particle? .12+Math.abs(direction.particle.drift)*1.8:director.enabled?.30:.13
     sky.uniforms.time.value=visualTime
     field.ringMaterial.opacity=.18+Math.sin(visualTime*.8)*.045
     gallery.setShowcase(showcase)
     const interaction=gallery.frame(camera,control,visualTime,dt,tree.root.rotation.y,{x:director.enabled&&camera.view?.enabled?camera.projectionMatrix.elements[8]:0,y:director.enabled&&camera.view?.enabled?camera.projectionMatrix.elements[9]:0})
     const lightTimeline=director.enabled?filmTimeline(directorClock,director):null
-    starlace.frame({time:lightTimeline?.contentTime??visualTime,pixels,spread,floating,reduce,primaryColor:starlacePrimary.copy(warm.color),accentColor:starlaceAccent.copy(rim.color),treeScale:tree.root.children[0].scale.x,treeOffsetY:tree.root.children[0].position.y,treeRotationY:tree.root.rotation.y,treeVisible:tree.root.children[0].visible,cycleSeconds:lightTimeline?.sceneSeconds??18})
+    starlace.frame({time:lightTimeline?.contentTime??visualTime,pixels,spread,floating,reduce,primaryColor:starlacePrimary.copy(warm.color),accentColor:starlaceAccent.copy(rim.color),treeScale:tree.root.children[0].scale.x,treeOffsetY:tree.root.children[0].position.y,treeRotationY:tree.root.rotation.y,treeVisible:tree.root.children[0].visible,cycleSeconds:lightTimeline?.sceneSeconds??18,filmOrbit:direction?.particle.orbit??null})
     const trailState=gallery.trailState()
     trailPoints.visible=trailState.active
     if(trailState.active){
@@ -507,7 +561,7 @@ export function createWorld(element, options) {
       }
       trailGeometry.attributes.position.needsUpdate=true
       trailMaterial.uniforms.time.value=filmTime;trailMaterial.uniforms.progress.value=trailState.progress
-      trailMaterial.uniforms.alpha.value=Math.max(Math.sin(Math.PI*trailState.progress),trailState.burst)*.92
+      trailMaterial.uniforms.alpha.value=Math.max(Math.sin(Math.PI*trailState.progress),trailState.burst)*.92*(direction?.particle? .72+direction.particle.burst:1)
       trailMaterial.uniforms.progress.value=trailState.returning?1-trailState.progress:trailState.progress
     }else trailMaterial.uniforms.alpha.value=0
     const openingProgress=T.MathUtils.smoothstep(filmOpeningTime,0,2.6)
@@ -559,7 +613,7 @@ export function createWorld(element, options) {
       for(const comet of openingComets){comet.line.visible=false;comet.line.userData.head.visible=false}
       starlace.root.visible=auroraFilm&&(reduce||auroraState.buildProgress>=.999)
     }
-    const next=burst?'burst':interaction.open?'photo-open':interaction.hovered?'hover':'idle'
+    const next=handPaused?'paused':handState.scrolling?'scroll':handState.clickId?'click':handRotation?'rotate':burst?'burst':interaction.open?'photo-open':interaction.hovered?'hover':'idle'
     if(next!==status){status=next;onStatus(next);surface.style.cursor=interaction.hovered?'pointer':burst?'grabbing':'grab'}
     if(composer)composer.render(dt)
     else {worldPass.renderToScreen=true;worldPass.render(renderer,null,null)}
@@ -576,6 +630,7 @@ export function createWorld(element, options) {
   frameId=requestAnimationFrame(tick)
   return {
     photos: gallery.update,
+    setBurst,
     treeTopScreen(){const top=new T.Vector3(0,8.15,0);tree.root.localToWorld(top);top.project(camera);return {x:top.x,y:top.y}},
     captureSize(width,height){
       if(captureActive)throw new Error('A video capture is already active')
@@ -588,7 +643,10 @@ export function createWorld(element, options) {
       return ()=>{
         if(restored)return
         restored=true
-        try{restore()}finally{captureActive=false;pixels=renderer.getPixelRatio()}
+        try{restore()}finally{
+          captureActive=false;pixels=renderer.getPixelRatio()
+          if(element.clientWidth!==size.x||element.clientHeight!==size.y)resize()
+        }
       }
     },
     setExportMood(value){exportMood={...value,active:true,elapsed:0}},
@@ -653,6 +711,7 @@ export function createWorld(element, options) {
       surface.removeEventListener('pointermove',coordinates)
       surface.removeEventListener('pointerleave',leave)
       surface.removeEventListener('pointerdown',down)
+      pointerBurst.cancel()
       surface.removeEventListener('wheel',wheel)
       window.removeEventListener('pointerup',up)
       window.removeEventListener('pointercancel',up)
@@ -660,6 +719,7 @@ export function createWorld(element, options) {
       window.removeEventListener('keydown',keyboard)
       filmCodePanel.frame({active:false})
       filmCodePanel.dispose()
+      filmAtmosphere.dispose()
       gallery.dispose()
       starlace.dispose()
       for(const comet of openingComets){comet.geometry.dispose();comet.material.dispose();comet.line.userData.head.geometry.dispose();comet.line.userData.head.material.dispose()}

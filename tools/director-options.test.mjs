@@ -12,11 +12,13 @@ assert.ok(updateStart>=0&&updateEnd>updateStart)
 
 function optionsHarness(enabled){
   const calls=[]
-  const options={style:'极光造树',codePanel:true,pace:'normal',music:false,presets:['retro']}
+  const options={style:'温柔慢镜',sceneSeconds:12,photoSeconds:4.5,codePanel:true,pace:'normal',music:false,presets:['retro']}
   const state={options}
   const bindings={
     directorOptionsRef:{current:options},
     liveDirector:{current:{enabled,options}},
+    presets:[{id:'retro',settings:{sky:'#23332c',accent:'#ef5360',primary:'#f6c56e'}},{id:'ice',settings:{sky:'#102b50',accent:'#c9b8ff',primary:'#a8e8ff'}},{id:'night',settings:{sky:'#101d49',accent:'#bd8bff',primary:'#8bfff0'}}],
+    directorPaused:true,
     setDirectorOptions(value){state.options=typeof value==='function'?value(state.options):value},
     world:{current:{setDirector(value){calls.push(value)}}},
   }
@@ -37,7 +39,15 @@ test('director checkbox updater sends a concrete live visibility value and keeps
   assert.equal(app.calls.length,2)
   assert.equal(app.calls[1].codePanel,true,'a second update uses the latest options even before a rerender')
   app.update(previous=>({...previous,pace:'slow'}))
-  assert.equal(app.calls.length,2,'other settings do not accidentally toggle the live code panel')
+  assert.equal(app.calls.length,3,'pace changes are forwarded while playback is active')
+  assert.equal(app.calls[2].pace,'slow')
+  app.update(previous=>({...previous,style:'经典环绕'}))
+  assert.equal(app.calls.length,4,'style changes are forwarded while playback is active')
+  assert.equal(app.calls[3].style,'经典环绕')
+  assert.equal(app.calls[3].sceneSeconds,12,'partial changes preserve untouched timeline options')
+  app.update(previous=>({...previous,presets:['ice','night']}))
+  assert.deepEqual(Array.from(app.calls[4].presets,item=>item.id),['ice','night'])
+  assert.equal(app.calls[4].photoSeconds,4.5,'partial changes preserve untouched photo cadence')
 })
 
 test('director checkbox saves its value before playback without starting the scene',()=>{

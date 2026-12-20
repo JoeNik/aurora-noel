@@ -473,8 +473,9 @@ export function makeTree(lite, config) {
     film(value){Object.assign(film,value);film.active=Boolean(value.enabled);if(value.enabled===false){film.active=false;film.clock=0;twinkleWave=0;filmSnowRate=1;topper.flare.visible=false;topper.flare.material.uniforms.intensity.value=0;bulbs.points.material.uniforms.garland.value=1;bulbs.points.material.uniforms.waveStrength.value=.2}},
     garland:bulbs.points,
     topper,
-    frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,floatTree=true,snow,filmTime=0,burstStyle=0,buildProgress=1,filmBloom=0}) {
+    frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,floatTree=true,snow,filmTime=0,burstStyle=0,buildProgress=1,filmBloom=0,filmPulse=0,filmFloat=0,filmTurn=0,filmRoll=0,filmSwell=0}) {
       const isAurora=film.active&&film.style==='极光造树',growing=isAurora&&!reduce,build=reduce?1:growing?T.MathUtils.clamp(buildProgress,0,1):1
+      const directionFloat=film.active&&!isAurora?filmFloat:0,directionTurn=film.active&&!isAurora?filmTurn:0,directionPulse=film.active&&!isAurora?filmPulse:0,directionRoll=film.active&&!isAurora?filmRoll:0
       growth.value=build
       const trunkGrowth=treeGrowthTransform(growing?build:1)
       trunk.scale.y=Math.max(.001,trunkGrowth.scaleY);trunk.position.y=startY+.68-(1-trunkGrowth.scaleY)*1.275
@@ -482,7 +483,10 @@ export function makeTree(lite, config) {
       topper.group.visible=!growing||build>.94
       jewelry.boxes.visible=!growing||build>.001
       jewelry.baubles.visible=!growing||build>.18
-      if(!reduce && floating<.05)tree.rotation.y=growing?filmTime*.11:film.active&&film.style==='经典环绕'?Math.sin(filmTime*.08)*.08:!film.active?tree.rotation.y+dt*.12:tree.rotation.y
+      if(film.active){tree.rotation.y=reduce?0:isAurora?filmTime*.11:directionTurn;tree.rotation.z=reduce?0:directionRoll}
+      else if(!reduce&&floating<.05){tree.rotation.y+=dt*.12;tree.rotation.z=0}
+      else if(!film.active)tree.rotation.z=0
+      tree.position.y=film.active&&!isAurora&&!reduce?directionFloat:0
       body.visible=build>.001&&(floatTree||floating<.98)
       const size=floatTree?Math.max(.72,1-floating*.25):Math.max(.001,1-floating)
       body.scale.setScalar(size)
@@ -497,11 +501,12 @@ export function makeTree(lite, config) {
       const filmOn=film.active
       const push=filmOn&&film.style==='温柔慢镜'&&film.phase>.24&&film.phase<.73
       const starFlare=push?Math.sin(T.MathUtils.clamp((film.phase-.24)/.49,0,1)*Math.PI):0
-      topper.group.scale.setScalar(1+audio*.19+starFlare*.08)
-      topper.lamp.intensity=3+audio*12+starFlare*13
-      topper.flare.visible=starFlare>.005
+      const styleFlare=filmOn&&!isAurora?directionPulse:0
+      topper.group.scale.setScalar(1+audio*.19+starFlare*.08+styleFlare*.045)
+      topper.lamp.intensity=3+audio*12+starFlare*13+styleFlare*4
+      topper.flare.visible=starFlare>.005||styleFlare>.02
       topper.flare.quaternion.copy(topper.group.quaternion).invert()
-      topper.flare.material.uniforms.intensity.value=starFlare*.8
+      topper.flare.material.uniforms.intensity.value=starFlare*.8+styleFlare*.22
       const waveTime=filmOn?filmTime:time*.29
       twinkleWave=filmOn?Math.max(.18,audio):.22
       bulbs.points.material.uniforms.garland.value=filmOn?1:.52
@@ -520,7 +525,7 @@ export function makeTree(lite, config) {
       u.treeGrowth.value=build;bulbUniforms.treeGrowth.value=build
       u.filmBloom.value=growing&&!reduce?filmBloom:0
       particles.visible=build>.001
-      u.spread.value=spread;u.floating.value=floating;u.burstWidth.value=burstWidth;u.burstStyle.value=burstStyle
+      u.spread.value=spread;u.floating.value=floating;u.burstWidth.value=burstWidth;u.burstStyle.value=burstStyle;u.filmBloom.value=Math.max(u.filmBloom.value,filmSwell)
     },
   }
 }

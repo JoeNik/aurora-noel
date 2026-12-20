@@ -107,22 +107,22 @@ export function makeStarlace(lite, config) {
     return mesh
   })
   const point=new T.Vector3(),next=new T.Vector3(),side=new T.Vector3(),up=new T.Vector3(0,1,0)
-  let lastTime=null,lastCycle=null
+  let lastTime=null,lastCycle=null,lastOrbit=null
   function update(settings) {
     primary.value.set(settings.primary||'#ffd98a')
     accent.value.set(settings.accent||'#b8444e')
   }
-  function frame({time=0,pixels=1,spread=0,floating=0,reduce=false,primaryColor=null,accentColor=null,treeScale=1,treeOffsetY=0,treeRotationY=0,treeVisible=true,cycleSeconds=18}) {
+  function frame({time=0,pixels=1,spread=0,floating=0,reduce=false,primaryColor=null,accentColor=null,treeScale=1,treeOffsetY=0,treeRotationY=0,treeVisible=true,cycleSeconds=18,filmOrbit=null}) {
     const clock=reduce?2:Math.max(0,Number(time)||0),cycle=Math.max(2,Number(cycleSeconds)||18),phase=clock%cycle
-    const orbit=reduce?0:smooth(phase,cycle*.233,cycle*.433)*(1-smooth(phase,cycle*.667,cycle*.889))
+    const orbit=reduce?0:Number.isFinite(filmOrbit)?T.MathUtils.clamp(Math.abs(filmOrbit)/.12,0,1):smooth(phase,cycle*.233,cycle*.433)*(1-smooth(phase,cycle*.667,cycle*.889))
     const opacity=(1-smooth(spread,0,.7))*(1-floating*.28)
     if(primaryColor)primary.value.copy(primaryColor)
     if(accentColor)accent.value.copy(accentColor)
     root.scale.setScalar(treeScale);root.position.set(0,treeOffsetY,0);root.rotation.y=treeRotationY
     root.visible=treeVisible&&opacity>.005
     for(const object of root.children){object.material.uniforms.time.value=clock;object.material.uniforms.pixels.value=pixels;object.material.uniforms.opacity.value=opacity}
-    if(clock===lastTime&&cycle===lastCycle)return
-    lastTime=clock;lastCycle=cycle
+    if(clock===lastTime&&cycle===lastCycle&&orbit===lastOrbit)return
+    lastTime=clock;lastCycle=cycle;lastOrbit=orbit
     const positions=geometry.attributes.position.array
     samples.forEach((sample,index)=>{
       pathPoint(point,sample.u,sample.strand,clock,orbit)

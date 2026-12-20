@@ -7,7 +7,10 @@ const failures=[]
 function requireMatch(source,pattern,message){if(!pattern.test(source))failures.push(message)}
 function rejectMatch(source,pattern,message){if(pattern.test(source))failures.push(message)}
 
-requireMatch(scene,/filmTimeline\(directorClock,director\)/,'scene must derive film phases from the shared director clock')
+requireMatch(scene,/filmTimeline\(directorClock,\{\.\.\.director,photoCount:gallery\.count\(\)\}\)/,'scene must derive the ordered single-photo loop from the shared director clock and real album size')
+requireMatch(scene,/entranceSeed:timeline\.entranceSeed/,'the current cycle seed must reach Gallery')
+requireMatch(scene,/entranceVariant:timeline\.entranceVariant/,'Gallery must receive the stable entrance variant')
+requireMatch(scene,/photoCycle:timeline\.photoCycle/,'Gallery must receive the album cycle')
 requireMatch(scene,/seekFilmClock\(directorClock,direction,director\)/,'manual scene navigation must use the shared timeline seek function')
 requireMatch(main,/filmTimeline\(directorClock,directorOptions\)/,'title must derive its chapter from the shared timeline state')
 requireMatch(main,/key=\{directorTimeline\.sceneIndex\}/,'title remount key must use the timeline scene index')

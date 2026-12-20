@@ -1,0 +1,89 @@
+{
+  "scope": "mobile-frames",
+  "startedAt": "2026-12-20T06:35:28.146Z",
+  "visuals": [],
+  "frames": [
+    {
+      "label": "冰透取景框",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rect": [
+        101.36153806489588,
+        253.3854380683045,
+        288.56679906255135,
+        560.5188815152936
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-ice-390.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "彩墨泼彩",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rect": [
+        87.44362639662502,
+        253.3854396670332,
+        302.46014234584425,
+        565.655990931843
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-ink-390.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "圣诞松针",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rect": [
+        97.45706042236688,
+        250.8132773182488,
+        292.47834737492275,
+        565.4376313131629
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-pine-390.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "奶油拍立得",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rect": [
+        98.34032376495259,
+        236.42641868082794,
+        291.54825199687684,
+        568.7167206769021
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-print-390.png",
+      "openedByCanvasClick": true
+    },
+    {
+      "label": "红金雪夜",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rect": [
+        98.358509364802,
+        250.4448138748204,
+        291.5314146688814,
+        564.8658043616839
+      ],
+      "screenshot": "output/playwright/2026-12-20-frame-night-390.png",
+      "openedByCanvasClick": true
+    }
+  ],
+  "exports": [],
+  "networkWrites": [],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "rejectedExternal": [],
+  "ok": true,
+  "finishedAt": "2026-12-20T06:37:13.693Z"
+}

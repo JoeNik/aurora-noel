@@ -37,6 +37,7 @@ function assertPose(style, aspect, ratio, heroAspect, role, height, count, allRa
   const rect = project(pose, aspect, ratio)
   assert(rect[0] >= -1 + 1e-7 && rect[2] <= 1 - 1e-7 && rect[1] >= -1 + 1e-7 && rect[3] <= 1 - 1e-7, `${context}: full projected frame outside viewport: ${rect}`)
   assert(rect[1] >= -.72 - 1e-7, `${context}: frame enters controls: ${rect}`)
+  assert(Math.abs(pose.targetX)<1e-8,`${style}: the hero photograph target remains at the center`)
   const minSize = Math.max(60 / Math.min(1, ratio), 96 / Math.max(1, ratio)) / height
   assert(pose.size >= minSize - 1e-7, `${context}: image below 60/96px edges (${pose.size * height * Math.min(1, ratio)}/${pose.size * height * Math.max(1, ratio)}px)`)
   if (previous) {
@@ -46,12 +47,12 @@ function assertPose(style, aspect, ratio, heroAspect, role, height, count, allRa
   return { pose, rect }
 }
 
-test('4:3 orbit keeps two real frames separate throughout entrance, hold and exit', () => {
+test('each film style moves one real frame through entrance, hold and exit', () => {
   const aspect = 4 / 3, ratios = [.65, 1.5, 4]
   for (let frame = 0; frame <= 120; frame++) {
     const previousTime = Math.max(0, frame - 1) / 120 * 7.2, time = frame / 120 * 7.2
     const roles = filmPose('经典环绕', 3, time, aspect, ratios[0], 0, ratios[0], 768, ratios.length, {}, ratios).photos
-    assert.equal(roles.length, 2)
+    assert.deepEqual(roles,[0])
     const poses = roles.map(role => assertPose('经典环绕', aspect, ratios[role], ratios[0], role, 768, ratios.length, ratios, time, 3,
       frame ? filmPose('经典环绕', 3, previousTime, aspect, ratios[role], role, ratios[0], 768, ratios.length, {}, ratios) : null))
     for (let a = 0; a < poses.length; a++) for (let b = a + 1; b < poses.length; b++) assert(!overlaps(poses[a].rect, poses[b].rect), `roles ${a}/${b} overlap at frame ${frame}`)
@@ -73,10 +74,10 @@ test('mixed real photo ratios share one stage and stay legible and collision-fre
   }
 })
 
-test('16:9 constellation reserves three cards only when every mixed-ratio frame meets the legibility contract', () => {
+test('16:9 dream style reserves one readable frame and no companion images', () => {
   for (const height of [720, 1080]) {
     const first = filmPose('星河梦境', 2, 3.6, 16 / 9, mixedRatios[0], 0, mixedRatios[0], height, mixedRatios.length, {}, mixedRatios)
-    assert.deepEqual(first.photos, [0, 1, 2], `${height}p constellation preserves the established trio`)
+    assert.deepEqual(first.photos, [0], `${height}p dream scene shows one current photo`)
     const poses = first.photos.flatMap(role => mixedRatios.map(ratio => ({ role, ratio, pose: filmPose('星河梦境', 2, 3.6, 16 / 9, ratio, role, mixedRatios[0], height, mixedRatios.length, {}, mixedRatios) })))
     for (const item of poses) assert.deepEqual(item.pose.photos, first.photos, `ratio ${item.ratio} cannot alter the 16:9 constellation roles`)
     for (let a = 0; a < poses.length; a++) for (let b = a + 1; b < poses.length; b++) if (poses[a].role !== poses[b].role) for (const fov of [40, 58]) assert(!overlaps(project(poses[a].pose, 16 / 9, poses[a].ratio, fov), project(poses[b].pose, 16 / 9, poses[b].ratio, fov)), `photos ${poses[a].ratio}/${poses[b].ratio}, roles ${poses[a].role}/${poses[b].role} collide at ${fov} degrees`)
@@ -100,17 +101,26 @@ test('ordinary 58-degree framing reserves the same collision-free role set as th
   }
 })
 
-test('large landscape stage retains the original lantern, orbit trio, product pair, kinetic quartet and 16:9 constellation trio', () => {
+test('every film composition reserves one photo slot on landscape and portrait screens', () => {
   const ratios = [1]
-  assert.deepEqual(filmStyles.map(style => filmPose(style, 0, 3.6, 16 / 9, .65, 0, .65, 720, mixedRatios.length, {}, mixedRatios).count), [1, 3, 2, 2, 3, 1])
-  assert.deepEqual(filmStyles.map(style => filmPose(style, 0, 3.6, 4 / 3, .65, 0, .65, 768, mixedRatios.length, {}, mixedRatios).count), [1, 2, 2, 2, 2, 1])
+  assert.deepEqual(filmStyles.map(style => filmPose(style, 0, 3.6, 16 / 9, .65, 0, .65, 720, mixedRatios.length, {}, mixedRatios).count), [1, 1, 1, 1, 1, 1])
+  assert.deepEqual(filmStyles.map(style => filmPose(style, 0, 3.6, 4 / 3, .65, 0, .65, 768, mixedRatios.length, {}, mixedRatios).count), [1, 1, 1, 1, 1, 1])
   assert.equal(filmPose('星河梦境', 0, 3.6, 16 / 9, 1, 0, 1, 720, 1).count, 1, 'a one-photo album must still produce its single-card hero')
 })
 
 test('available photo count caps roles and chooses a fitting one-card layout', () => {
   const hero = filmPose('经典环绕', 0, 3.6, 16 / 9, 1, 0, 1, 720, 1)
   assert.deepEqual(hero.photos, [0]);assert(hero.x < 0.02)
-  assert.deepEqual(filmPose('经典环绕', 0, 3.6, 16 / 9, 1, 0, 1, 720, 2).photos, [0, 1])
+  assert.deepEqual(filmPose('经典环绕', 0, 3.6, 16 / 9, 1, 0, 1, 720, 2).photos, [0])
+})
+
+test('kinetic exit keeps its wide outer frame inside the two-percent safe gutter', () => {
+  const ratios = [.65, 1, 1.5, 2.2, 4], aspect = 4 / 3
+  for (const time of [6.84, 6.93, 7.02, 7.11]) {
+    const pose = filmPose('动感快切', 3, time, aspect, 4, 1, ratios[0], 768, ratios.length, {}, ratios)
+    const rect = project(pose, aspect, 4, 58)
+    assert.ok(rect[0] >= -.98 && rect[2] <= .98, `quick-cut exit at ${time}: ${rect}`)
+  }
 })
 
 test('entry and exit use one reversible path instead of freezing at the hero target', () => {

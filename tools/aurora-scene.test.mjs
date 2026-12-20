@@ -29,7 +29,7 @@ test('Aurora code visibility is user-configurable in director setup and layout s
   assert.match(main,/checked=\{options\.codePanel!==false\}[\s\S]*?显示极光代码框/)
   assert.match(main,/directorOptions\.style==='极光造树'&&directorOptions\.codePanel!==false/)
   assert.match(main,/function updateDirectorOptions\(next\)/)
-  assert.match(main,/world\.current\?\.setDirector\(\{codePanel:next\.codePanel\}\)/)
+  assert.match(main,/world\.current\?\.setDirector\(\{\.\.\.changed,enabled:true,paused:directorPaused\}\)/)
   assert.match(scene,/const showAuroraCode=auroraFilm&&director\.codePanel!==false/)
   assert.match(scene,/const frameOffset=showAuroraCode\?\.24:0/)
   assert.match(scene,/controls\.target\.set\(Math\.cos\(angle\)\*frameOffset,1\.25,-Math\.sin\(angle\)\*frameOffset\)/)
