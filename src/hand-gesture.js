@@ -4,13 +4,13 @@ const fingers = [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]]
 const palmLandmarks = [0, 5, 9, 13, 17]
 const trackingGraceMs = 700
 
-// 进入某手势需要持续的时间；只做最小限度的去抖，保证跟手
-const confirmation = { fist: 100, pinch: 35, open: 40, hover: 75 }
-// 只在离开捏合/握拳时保留短暂容错，其余切换立即响应
-const releaseDelay = { pinch: 35, fist: 50, open: 0, hover: 0 }
+// 进入某手势需要持续的时间；捏合必须单帧生效，否则相机的 75ms 采样会漏掉快速捏合
+const confirmation = { fist: 100, pinch: 0, open: 40, hover: 75 }
+// 只在离开握拳时保留短暂容错，其余切换立即响应
+const releaseDelay = { pinch: 0, fist: 50, open: 0, hover: 0 }
 
-// 捏合双阈值：进入严格、退出宽松，抓着照片时手指轻微张开不会中断
-const pinchEnter = .46
+// 捏合双阈值：进入宽松、退出保留迟滞，抓着照片时手指轻微张开不会中断
+const pinchEnter = .60
 const pinchExit = .68
 // 手掌过远时关键点噪声很大，直接不判定捏合/握拳
 const minPalm = .045
@@ -58,9 +58,9 @@ export function createHandTracker() {
     const palm = Math.max(.018, distance(0, 9), distance(5, 17) * .96)
     // 手掌尺寸与虎口间距做低通，单帧关键点跳动不会直接翻转手势
     palmSize = palmSize === null ? palm : palmSize + (palm - palmSize) * .5
-    // 合拢方向响应快、张开方向平滑，既跟手又不抖
+    // 合拢与张开都快速跟随；退出捏合由更大阈值保证稳定，不能靠平滑拖住释放
     const rawGap = distance(4, 8) / Math.max(palmSize, .001)
-    gap = gap === null ? rawGap : rawGap < gap ? gap + (rawGap - gap) * .8 : gap + (rawGap - gap) * .65
+    gap = gap === null ? rawGap : rawGap < gap ? gap + (rawGap - gap) * .8 : gap + (rawGap - gap) * .85
 
     const fullyCurled = fingers.every(([base, joint, tip]) => {
       const inward = vector(base, joint)
@@ -90,14 +90,17 @@ export function createHandTracker() {
     candidateFrames++
 
     let gesture = current.present ? current.gesture : 'hover'
-    if (next !== gesture && releaseDelay[gesture] > 0) {
+    const enoughFrames = next !== 'fist' || candidateFrames >= 3
+    if (gesture === 'pinch' && next !== 'pinch') {
+      // 超过退出阈值的一帧就释放捏合，下一次捏合才能产生新的上升沿
+      separatedSince = null
+      if (enoughFrames && (next !== 'fist' || now - candidateSince >= confirmation.fist)) gesture = next
+    } else if (next !== gesture && releaseDelay[gesture] > 0) {
       // 松手/张开时先保持一会，同时新姿势本身也要满足确认时长，避免直接跳变
       separatedSince ??= now
-      const enoughFrames = next !== 'fist' || candidateFrames >= 3
       if (enoughFrames && now - separatedSince >= releaseDelay[gesture] && now - candidateSince >= confirmation[next]) gesture = next
     } else {
       separatedSince = null
-      const enoughFrames = next !== 'fist' || candidateFrames >= 3
       if (enoughFrames && now - candidateSince >= confirmation[next]) gesture = next
     }
 

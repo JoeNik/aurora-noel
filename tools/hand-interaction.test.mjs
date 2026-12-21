@@ -65,16 +65,16 @@ test('pinch level held over multiple frames produces exactly one rising-edge cli
   for (const now of [80, 150, 300, 600]) assert.equal(interaction.update(hand(.25, .5, 'pinch'), now, photos, viewport).clickId, null)
 })
 
-test('released pinch cools down for about 400ms before another click edge', () => {
+test('released pinch cools down for about 200ms before another click edge', () => {
   const interaction = createHandInteraction()
   interaction.update(hand(.25, .5), 0, photos, viewport)
   assert.equal(interaction.update(hand(.25, .5, 'pinch'), 50, photos, viewport).clickId, 'photo-a')
   interaction.update(hand(.25, .5, 'hover'), 100, photos, viewport)
+  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 299, photos, viewport).clickId, null)
+  interaction.update(hand(.25, .5, 'hover'), 300, photos, viewport)
   assert.equal(interaction.update(hand(.25, .5, 'pinch'), 499, photos, viewport).clickId, null)
   interaction.update(hand(.25, .5, 'hover'), 500, photos, viewport)
-  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 899, photos, viewport).clickId, null)
-  interaction.update(hand(.25, .5, 'hover'), 900, photos, viewport)
-  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 1300, photos, viewport).clickId, 'photo-a')
+  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 700, photos, viewport).clickId, 'photo-a')
 })
 
 test('target identity may switch after leaving the prior sticky target', () => {

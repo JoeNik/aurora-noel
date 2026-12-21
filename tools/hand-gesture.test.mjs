@@ -119,15 +119,10 @@ test('reacquisition resets palm smoothing so an old anchor cannot cause a catch-
   close(tracker(moved, 1, 120).palmX, recovered.palmX)
 })
 
-test('pinch entry keeps its 35ms confirmation and suppresses a short candidate', () => {
+test('pinch confirms on the first camera frame so a quick pinch is not dropped', () => {
   const tracker = createHandTracker()
-  assert.equal(tracker(landmarks('pinch'), 1, 0).gesture, 'hover')
-  assert.equal(tracker(landmarks('pinch'), 1, 34).gesture, 'hover')
-  assert.equal(tracker(landmarks('pinch'), 1, 35).gesture, 'pinch')
-  const brief = createHandTracker()
-  brief(landmarks('pinch'), 1, 0)
-  assert.equal(brief(landmarks('hover'), 1, 20).gesture, 'hover')
-  assert.equal(brief(landmarks('hover'), 1, 100).gesture, 'hover')
+  assert.equal(tracker(landmarks('pinch'), 1, 0).gesture, 'pinch')
+  assert.equal(tracker(landmarks('pinch'), 1, 75).gesture, 'pinch')
 })
 
 test('tracked pinch exposes palm-normalized gap for continuous zoom without changing gesture thresholds', () => {
@@ -143,20 +138,19 @@ test('tracked pinch exposes palm-normalized gap for continuous zoom without chan
   assert.equal(loss.pinchGap,null)
 })
 
-test('pinch hysteresis retains a .60 gap but will not enter from that gap', () => {
+test('a loose pinch enters up to .60, while hysteresis holds a relaxing pinch below .68', () => {
+  assert.equal(createHandTracker()(landmarks('pinch', .58), 1, 0).gesture, 'pinch')
+  assert.equal(createHandTracker()(landmarks('pinch', .62), 1, 0).gesture, 'hover')
   const tracker = createHandTracker()
-  confirmed(tracker, landmarks('pinch'))
-  for (const now of [160, 200, 240, 280]) assert.equal(tracker(landmarks('pinch', .60), 1, now).gesture, 'pinch')
-  assert.equal(confirmed(createHandTracker(), landmarks('pinch', .60)).gesture, 'hover')
+  assert.equal(tracker(landmarks('pinch'), 1, 0).gesture, 'pinch')
+  for (const now of [75, 150, 225]) assert.equal(tracker(landmarks('pinch', .62), 1, now).gesture, 'pinch')
 })
 
-test('pinch release keeps its debounce and eventually releases beyond the exit threshold', () => {
+test('one open camera frame releases pinch so the next pinch is a fresh gesture', () => {
   const tracker = createHandTracker()
-  confirmed(tracker, landmarks('pinch'))
-  const separated = landmarks('pinch', 1)
-  assert.equal(tracker(separated, 1, 160).gesture, 'pinch')
-  assert.equal(tracker(separated, 1, 190).gesture, 'pinch')
-  assert.equal(tracker(separated, 1, 240).gesture, 'hover')
+  assert.equal(tracker(landmarks('pinch'), 1, 0).gesture, 'pinch')
+  assert.equal(tracker(landmarks('open'), 1, 75).gesture, 'open')
+  assert.equal(tracker(landmarks('pinch'), 1, 150).gesture, 'pinch')
 })
 
 test('fist recognition still requires three observations and 100ms confirmation', () => {

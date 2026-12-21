@@ -1,7 +1,7 @@
 const clamp01 = value => Math.min(1, Math.max(0, value))
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value))
 const stickyTargetMs = 250
-const pinchCooldownMs = 400
+const pinchCooldownMs = 200
 const hitPadding = 18
 const hitSnapRadius = 112
 const rotationDeadZone = 0.012
