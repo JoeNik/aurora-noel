@@ -13,12 +13,10 @@ const up = new T.Vector3(0, 1, 0)
 
 function widthAt(t) { return radius * Math.pow(Math.max(0, 1-t), .82) * (.85+.15*Math.min(1,t*10)) }
 
-function burstTarget(rng) {
-  const yaw=rng()*TAU
-  const vertical=rng()*2-1
-  const reach=Math.pow(rng(),.36)
-  const horizontal=Math.sqrt(1-vertical*vertical)*reach
-  return new T.Vector3(Math.cos(yaw)*horizontal*22,1.5+vertical*reach*12.9,Math.sin(yaw)*horizontal*13)
+// The burst cloud is a camera-facing slab: x/y run across the screen, z adds parallax depth.
+// Sampling x and y uniformly keeps particle density even all the way into the corners.
+export function burstTarget(rng) {
+  return new T.Vector3((rng()*2-1)*22,1.5+(rng()*2-1)*12.9,(rng()*2-1)*13)
 }
 
 function dissolveDuringBurst(material, dissolve) {
@@ -127,6 +125,9 @@ const pointVertex=`
   uniform float burstStyle;
   uniform float treeGrowth;
   uniform float filmBloom;
+  uniform vec2 burstReach;
+  uniform float burstGrow;
+  uniform float burstYaw;
   attribute vec3 drift;
   attribute vec3 color;
   attribute float seed;
@@ -146,6 +147,10 @@ const pointVertex=`
     if(burstStyle>=1.5&&burstStyle<2.5)target.y+=sin(angle*2.)*spread*2.3;
     if(burstStyle>=2.5)target.xz*=1.+spread*.22*sin(angle*3.);
     target.xz*=burstWidth;
+    float cy=cos(burstYaw),sy=sin(burstYaw);
+    target.xz=vec2(cy*target.x+sy*target.z,-sy*target.x+cy*target.z);
+    target.xz*=burstReach.x;
+    target.y*=burstReach.y;
     float expansion=max(mix(floating*.76,1.,spread),filmBloom);
     vec3 p=mix(position,target,expansion);
     if(filmBloom>0.){
@@ -168,7 +173,7 @@ const pointVertex=`
     vColor=color*(sparkle+audio*.25)*(1.+.32*vBurst);
     vKind=kind;
     vec4 mv=modelViewMatrix*vec4(p,1.);
-    float sparkSize=size+vBurst*(1.5+2.4*seed*seed);
+    float sparkSize=(size+vBurst*(1.5+2.4*seed*seed))*mix(1.,burstGrow,vBurst);
     gl_PointSize=clamp(sparkSize*pixels*35./max(1.,-mv.z)*(1.+audio*.045),1.,94.);
     gl_Position=projectionMatrix*mv;
   }
@@ -196,7 +201,7 @@ export function makePoints(rows, garland=false) {
   for(const [name,size] of [['position',3],['drift',3],['color',3],['seed',1],['size',1],['kind',1]]) {
     geometry.setAttribute(name,new T.Float32BufferAttribute(rows.flatMap(row=>row[name]),size))
   }
-  const uniforms={ time:{value:0}, spread:{value:0}, floating:{value:0}, burstWidth:{value:1}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0},waveTime:{value:0},waveStrength:{value:.2},burstStyle:{value:0},treeGrowth:{value:1},filmBloom:{value:0} }
+  const uniforms={ time:{value:0}, spread:{value:0}, floating:{value:0}, burstWidth:{value:1}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0},waveTime:{value:0},waveStrength:{value:.2},burstStyle:{value:0},treeGrowth:{value:1},filmBloom:{value:0},burstReach:{value:new T.Vector2(1,1)},burstGrow:{value:1},burstYaw:{value:0} }
   const material=new T.ShaderMaterial({uniforms,vertexShader:pointVertex,fragmentShader:pointFragment,transparent:true,
     blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
   const points=new T.Points(geometry,material)
@@ -311,7 +316,9 @@ function place(mesh, i, x,y,z,sx,sy,sz, ax=0,ay=0,az=0) {
 
 function ornamentMotion(home, rng, lift) {
   const target=burstTarget(rng)
-  target.y=Math.max(startY+.3,target.y)
+  // Keep ornaments above the floor but map the burst height evenly across the visible band.
+  const bottom=startY+.3,top=1.5+12.9
+  target.y=bottom+((target.y-(1.5-12.9))/(12.9*2))*(top-bottom)
   const axis=new T.Vector3(rng()-.5,rng()-.5,rng()-.5).normalize()
   return {home,target,axis,spin:(.55+rng()*1.9)*(rng()<.5?-1:1),lift}
 }
@@ -320,24 +327,26 @@ function animateOrnaments(parts,motion,growthFor=()=>1){
   const matrices=parts.map(([mesh,stride=1])=>({mesh,stride,home:mesh.instanceMatrix.array.slice()}))
   const transform=new T.Matrix4(),component=new T.Matrix4(),growing=new T.Matrix4(),packageMatrix=new T.Matrix4()
   const position=new T.Vector3(),origin=new T.Vector3(),rotation=new T.Quaternion(),packageCenter=new T.Vector3(),packageQuaternion=new T.Quaternion(),packageScale=new T.Vector3(),giftBase=new T.Vector3(),partCenter=new T.Vector3(),partQuaternion=new T.Quaternion(),partScale=new T.Vector3()
-  let lastSpread=0,lastWidth=1,lastCount=0,lastProgress=1
-  return (count,spread,width,progress=1)=>{
-    if(spread===lastSpread&&width===lastWidth&&count===lastCount&&progress===lastProgress)return
+  let lastSpread=0,lastWidth=1,lastCount=0,lastProgress=1,lastReachXZ=1,lastReachY=1,lastYaw=0
+  return (count,spread,width,progress=1,reachXZ=1,reachY=1,yaw=0)=>{
+    if(spread===lastSpread&&width===lastWidth&&count===lastCount&&progress===lastProgress&&reachXZ===lastReachXZ&&reachY===lastReachY&&yaw===lastYaw)return
     if(spread===0&&progress===1){
       for(const {mesh,home} of matrices){mesh.instanceMatrix.array.set(home);mesh.instanceMatrix.needsUpdate=true}
     }else{
-      const rise=Math.sin(spread*Math.PI)
+      const rise=Math.sin(spread*Math.PI),cosYaw=Math.cos(yaw),sinYaw=Math.sin(yaw)
       for(let i=0;i<count;i++){
         const {home,target,axis,spin,lift}=motion[i]
         packageMatrix.fromArray(matrices[0].home,i*16).decompose(packageCenter,packageQuaternion,packageScale)
         const boxBaseY=packageCenter.y-packageScale.y*.5
-        position.set(T.MathUtils.lerp(home.x,target.x*width,spread),T.MathUtils.lerp(home.y,target.y,spread)+rise*lift,T.MathUtils.lerp(home.z,target.z*width,spread))
+        const rawX=target.x*width*reachXZ,rawZ=target.z*width*reachXZ,rawY=target.y*reachY
+        const targetX=cosYaw*rawX+sinYaw*rawZ,targetZ=-sinYaw*rawX+cosYaw*rawZ
+        position.set(T.MathUtils.lerp(home.x,targetX,spread),T.MathUtils.lerp(home.y,rawY,spread)+rise*lift,T.MathUtils.lerp(home.z,targetZ,spread))
         rotation.setFromAxisAngle(axis,spin*spread)
         origin.copy(home).applyQuaternion(rotation)
         transform.makeRotationFromQuaternion(rotation).setPosition(position.x-origin.x,position.y-origin.y,position.z-origin.z)
         const amount=T.MathUtils.clamp(growthFor(i,progress),0,1)
-        const gift=motion[i],baseY=T.MathUtils.lerp(boxBaseY,boxBaseY+target.y-home.y,spread)+rise*lift
-        giftBase.set(T.MathUtils.lerp(home.x,target.x*width,spread),baseY,T.MathUtils.lerp(home.z,target.z*width,spread))
+        const gift=motion[i],baseY=T.MathUtils.lerp(boxBaseY,boxBaseY+rawY-home.y,spread)+rise*lift
+        giftBase.set(T.MathUtils.lerp(home.x,targetX,spread),baseY,T.MathUtils.lerp(home.z,targetZ,spread))
         growing.makeScale(1,amount,1).setPosition(giftBase.x*(1-amount),giftBase.y*(1-amount),giftBase.z*(1-amount))
         for(const {mesh,stride,home:rest} of matrices){
           for(let part=0;part<stride;part++){
@@ -350,7 +359,7 @@ function animateOrnaments(parts,motion,growthFor=()=>1){
       }
       for(const {mesh} of matrices)mesh.instanceMatrix.needsUpdate=true
     }
-    lastSpread=spread;lastWidth=width;lastCount=count;lastProgress=progress
+    lastSpread=spread;lastWidth=width;lastCount=count;lastProgress=progress;lastReachXZ=reachXZ;lastReachY=reachY;lastYaw=yaw
   }
 }
 
@@ -428,9 +437,9 @@ function decorations(lite) {
     for(const mesh of [balls,packageWrap,ribbonA,ribbonB,knots]) if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
     applied={...config}
   }
-  return { boxes, baubles, update, frame(spread,width,buildProgress=1){
-    animateBalls(balls.count,spread,width)
-    animateBoxes(packageWrap.count,spread,width,T.MathUtils.smoothstep(buildProgress,.06,.39))
+  return { boxes, baubles, update, frame(spread,width,buildProgress=1,reachXZ=1,reachY=1,yaw=0){
+    animateBalls(balls.count,spread,width,1,reachXZ,reachY,yaw)
+    animateBoxes(packageWrap.count,spread,width,T.MathUtils.smoothstep(buildProgress,.06,.39),reachXZ,reachY,yaw)
   } }
 }
 
@@ -473,7 +482,7 @@ export function makeTree(lite, config) {
     film(value){Object.assign(film,value);film.active=Boolean(value.enabled);if(value.enabled===false){film.active=false;film.clock=0;twinkleWave=0;filmSnowRate=1;topper.flare.visible=false;topper.flare.material.uniforms.intensity.value=0;bulbs.points.material.uniforms.garland.value=1;bulbs.points.material.uniforms.waveStrength.value=.2}},
     garland:bulbs.points,
     topper,
-    frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,floatTree=true,snow,filmTime=0,burstStyle=0,buildProgress=1,filmBloom=0,filmPulse=0,filmFloat=0,filmTurn=0,filmRoll=0,filmSwell=0}) {
+    frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,floatTree=true,snow,filmTime=0,burstStyle=0,buildProgress=1,filmBloom=0,filmPulse=0,filmFloat=0,filmTurn=0,filmRoll=0,filmSwell=0,burstReachXZ=1,burstReachY=1,burstGrow=1,burstYaw=0}) {
       const isAurora=film.active&&film.style==='极光造树',growing=isAurora&&!reduce,build=reduce?1:growing?T.MathUtils.clamp(buildProgress,0,1):1
       const directionFloat=film.active&&!isAurora?filmFloat:0,directionTurn=film.active&&!isAurora?filmTurn:0,directionPulse=film.active&&!isAurora?filmPulse:0,directionRoll=film.active&&!isAurora?filmRoll:0
       growth.value=build
@@ -495,7 +504,7 @@ export function makeTree(lite, config) {
       foliage.visible=dissolve.value<1
       const crownWidth=1+.21*dissolve.value
       foliage.scale.set(crownWidth,1,crownWidth)
-      if(body.visible)jewelry.frame(spread,burstWidth,growing?build:1)
+      if(body.visible)jewelry.frame(spread,burstWidth,growing?build:1,burstReachXZ,burstReachY,burstYaw)
       topper.mesh.rotation.y=reduce?.07:Math.sin(time*.54)*.7
       topper.mesh.rotation.z=reduce?.04:Math.sin(time*.61)*.085
       const filmOn=film.active
@@ -526,6 +535,7 @@ export function makeTree(lite, config) {
       u.filmBloom.value=growing&&!reduce?filmBloom:0
       particles.visible=build>.001
       u.spread.value=spread;u.floating.value=floating;u.burstWidth.value=burstWidth;u.burstStyle.value=burstStyle;u.filmBloom.value=Math.max(u.filmBloom.value,filmSwell)
+      u.burstReach.value.set(burstReachXZ,burstReachY);u.burstGrow.value=burstGrow;u.burstYaw.value=burstYaw
     },
   }
 }

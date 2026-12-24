@@ -1,3 +1,4 @@
+/*! Aurora Noël / 极光圣诞树 | Original project: https://github.com/wdaaaa/aurora-noel | MIT License | Modified distribution: https://github.com/JoeNik/aurora-noel */
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -6,6 +7,7 @@ import {
   TreePine, Upload, X, Clapperboard, Film, SkipForward, Square, ChevronLeft, ChevronRight,
 } from 'lucide-react'
 import { dateCountdown, localRead, localWrite, photoStorage } from './data'
+import { christmasPhotos } from './christmas-demo'
 import { defaultTrack, silentMode, useSound } from './sound'
 import { HandController } from './hand'
 import { Intro } from './intro'
@@ -18,6 +20,7 @@ import { createBurstHold } from './burst-control'
 import { chooseRecordingMime, extensionForMime, transcodeToMp4 } from './mp4-transcode'
 import './styles.css'
 
+const staticOnly=import.meta.env.VITE_STATIC==='1'
 const lite=new URLSearchParams(location.search).has('lite')
 const initialSettings={
   particles:lite?1500:6000,boxes:lite?80:220,bells:lite?80:220,
@@ -162,7 +165,7 @@ function Panel({kind,close,children}) {
     onClick={event=>{if(event.target===event.currentTarget)close()}}>
     <div className="panel-inner">
       <header className="panel-heading">
-        <h2 id="panel-title">{titles[kind]}</h2>
+        <h2 id="panel-title">{kind==='name'&&staticOnly?'祝福':titles[kind]}</h2>
         <button type="button" className="icon-button" aria-label="关闭面板" onClick={close}><X size={19}/></button>
       </header>
       <div className="panel-content">{children}</div>
@@ -170,7 +173,7 @@ function Panel({kind,close,children}) {
   </dialog>
 }
 
-function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,onClose}) {
+function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,onClose,staticOnly}) {
   const [draftName,setDraftName]=useState(name)
   const [draftMessage,setDraftMessage]=useState(message)
   const [link,setLink]=useState('')
@@ -236,7 +239,7 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
         </button>
       </div>
     </section>
-    <section className="panel-section">
+    {!staticOnly&&<section className="panel-section">
       <h3>分享给朋友</h3>
       <p className="share-hint">把祝福语和相册里的 {photos.length} 张照片打包成一个链接，朋友点开就能看到你的圣诞树。链接 30 天内有效。</p>
       <p className="share-hint">{audioFile?`会同步当前音乐：${audioTitle}${audioFile.size>5*1024*1024?'（超过 5MB，无法同步）':''}`:'没有上传自定义音乐，朋友会听到默认曲目。'}</p>
@@ -254,7 +257,7 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
       {link&&<p className="notice">已包含 {photos.length} 张照片{sharedAudio?'和 1 首音乐':''}。</p>}
       {notice&&<p className="notice">{notice}</p>}
       {!photos.length&&<p className="notice">相册里还没有照片，链接只会带上祝福语。</p>}
-    </section>
+    </section>}
   </div>
 }
 
@@ -367,7 +370,7 @@ function Help() {
     <p><Mouse size={19}/><span><strong>旋转、绽放和缩放</strong>左键拖动旋转并长按绽放；滚轮或双指缩放。</span></p>
     <p><Sparkles size={19}/><span><strong>星光绽放</strong>按住“按住绽放”按钮让星光散开，松开后回到树上。</span></p>
     <p><Images size={19}/><span><strong>查看照片</strong>轻点相框可打开，悬停只会高亮。再次轻点、空白处或 Esc 可关闭，方向键切换照片。</span></p>
-    <p><Hand size={19}/><span><strong>手势控制</strong>开启摄像头后，指向相框 · 捏合打开或收回；张掌左右旋转，上下滚动照片或缩放；握拳暂停。</span></p>
+    <p><Hand size={19}/><span><strong>手势控制</strong>开启摄像头后，捏合弹出下一张照片；张掌左右旋转，上下滚动照片或缩放；握拳暂停。</span></p>
   </div>
 }
 
@@ -388,6 +391,7 @@ function App() {
   const [burstHeld,setBurstHeld]=useState(false)
   const [error,setError]=useState(false)
   const [removed,setRemoved]=useState(()=>localRead(storageKeys.removed,[]))
+  const [defaults]=useState(christmasPhotos)
   const [uploads,setUploads]=useState([])
   const [notice,setNotice]=useState('')
   const [gift,setGift]=useState(null)
@@ -428,7 +432,7 @@ function App() {
   const displayName=giftActive?gift.name:name
   const displayMessage=giftActive?gift.message:message
   const activeRemoved=giftActive?gift.removed:removed
-  const photos=giftActive?gift.photos:uploads
+  const photos=[...defaults.filter(item=>!activeRemoved.includes(item.id)),...(giftActive?gift.photos:uploads)]
   const sceneSettings=useRef(null)
   sceneSettings.current={settings,photos,mode,floatTree,showcase,frameStyle}
 
@@ -474,7 +478,7 @@ function App() {
   },[revealing])
   useEffect(()=>{
     const id=new URLSearchParams(location.search).get('gift')
-    if(!id)return
+    if(!id||staticOnly)return
     let cancelled=false
     setGiftState('loading')
     loadGift(id).then(data=>{
@@ -503,7 +507,7 @@ function App() {
   },[])
   useEffect(()=>{world.current?.config(settings)},[settings])
   useEffect(()=>{world.current?.setMode(mode)},[mode])
-  useEffect(()=>{world.current?.photos(photos)},[uploads,gift])
+  useEffect(()=>{world.current?.photos(photos)},[uploads,gift,removed])
   useEffect(()=>{localWrite('aurora-noel:settings',settings)},[settings])
   useEffect(()=>{localWrite('aurora-noel:mode',mode)},[mode])
   useEffect(()=>{localWrite('aurora-noel:float-tree',floatTree)},[floatTree])
@@ -862,9 +866,11 @@ function App() {
     window.addEventListener('keydown',onKey)
     return ()=>{window.removeEventListener('pointermove',wake);window.removeEventListener('touchstart',wake);window.removeEventListener('keydown',wake);window.removeEventListener('keydown',onKey);clearTimeout(directorHideTimer.current);document.body.classList.remove('director-awake')}
   },[directorUi,panel,showcase])
-  const gestureLabel={idle:'静待星光',burst:'绽放',hover:'悬停',rotate:'旋转圣诞树',scroll:'滚动',click:'打开照片',paused:'握拳暂停','burst-hold':'绽放','burst-release':'静待星光'}[status]
-  return <div className={'app'+(directorUi?' is-director':'')+(directorUi&&directorPaused?' is-director-paused':'')+(status==='photo-open'?' is-photo-open':'')} data-lite={lite} onPointerMove={wakeDirectorControls}>
-    <audio ref={sound.element} src={defaultTrack} crossOrigin="anonymous" preload="none" loop muted={silentMode}/>
+  const gestureLabel={idle:'静待星光',burst:'绽放',hover:'悬停',rotate:'旋转圣诞树',scroll:'滚动',click:'弹出照片',paused:'握拳暂停','burst-hold':'绽放','burst-release':'静待星光'}[status]
+  return <div className={'app'+(directorUi?' is-director':'')+(directorUi&&directorPaused?' is-director-paused':'')+(status==='photo-open'?' is-photo-open':'')} data-lite={lite} onPointerMove={wakeDirectorControls} onPointerDownCapture={event=>{
+    if(!event.target.closest('[data-sound-toggle]'))sound.unlock()
+  }}>
+    <audio ref={sound.element} src={defaultTrack} crossOrigin="anonymous" preload="auto" loop muted={silentMode}/>
       <div className="world" ref={view}>
         {directorUi&&directorOptions.style==='极光造树'&&directorOptions.codePanel!==false&&<output className="film-code-panel" aria-label="影片代码运行进度"/>}
       </div>
@@ -932,7 +938,7 @@ function App() {
           <i/>
           <button type="button" className="burst-hold" aria-pressed={burstHeld} onPointerDown={burstControl.pointerDown} onPointerUp={burstControl.pointerUp} onPointerCancel={burstControl.cancel} onLostPointerCapture={burstControl.cancel} onPointerLeave={burstControl.pointerLeave} onKeyDown={burstControl.keyDown} onKeyUp={burstControl.keyUp} onBlur={burstControl.cancel}><Sparkles size={15}/>{burstHeld?'正在绽放 · 松开收起':'按住绽放'}</button>
           <i/>
-          <span><Hand size={15}/>指向相框 · 捏合打开或收回 · 张掌左右旋转 · 上下滚动 · 握拳暂停</span>
+          <span><Hand size={15}/>捏合弹出照片 · 张掌左右旋转 · 上下滚动 · 握拳暂停</span>
         </div>
         <button className="help-button" onClick={()=>setPanel('help')}><CircleHelp size={17}/><span>操作指南</span></button>
       </footer>
@@ -943,11 +949,11 @@ function App() {
         {panel==='gallery'&&<Gallery items={photos} upload={uploadPhotos} remove={deletePhoto} adjust={adjustPhoto} notice={notice} readOnly={giftActive}/>}
         {panel==='export'&&<ExportPanel options={exportOptions} setOptions={setExportOptions} exporting={exporting} progress={exportProgress} notice={exportNotice} start={startExport} cancel={cancelExport} directorOptions={directorOptions} setDirectorOptions={updateDirectorOptions} photoCount={photos.length} fallback={exportFallback} onSaveFallback={saveExportFallback}/>}
         {panel==='director'&&<DirectorSetup options={directorOptions} onChange={updateDirectorOptions} onClose={()=>{setPanel(null);if(directorSetup)setDirectorSetup(false);if(directorUi)setDirectorPaused(false)}} onStart={startDirector}/> }
-        {panel==='name'&&<BlessingForm name={name} message={message} photos={uploads} removed={removed} audioFile={sound.file} audioTitle={sound.title} onSave={saveBlessing} onClose={()=>setPanel(null)}/>}
+        {panel==='name'&&<BlessingForm name={name} message={message} photos={uploads} removed={removed} audioFile={sound.file} audioTitle={sound.title} onSave={saveBlessing} onClose={()=>setPanel(null)} staticOnly={staticOnly}/>}
         {panel==='help'&&<Help/>}
       </Panel>}
     </>}
-    {intro&&<Intro name={displayName} message={displayMessage} blocked={sound.blocked} onUnlock={()=>{}} onReveal={()=>setRevealing(true)} onFinish={()=>setIntro(false)}/>}
+    {intro&&<Intro name={displayName} message={displayMessage} blocked={sound.blocked} onUnlock={sound.unlock} onReveal={()=>setRevealing(true)} onFinish={()=>setIntro(false)}/>}
   </div>
 }
 createRoot(document.getElementById('root')).render(<App/>)

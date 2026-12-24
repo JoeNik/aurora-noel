@@ -119,16 +119,18 @@ test('reacquisition resets palm smoothing so an old anchor cannot cause a catch-
   close(tracker(moved, 1, 120).palmX, recovered.palmX)
 })
 
-test('pinch confirms on the first camera frame so a quick pinch is not dropped', () => {
-  const tracker = createHandTracker()
-  assert.equal(tracker(landmarks('pinch'), 1, 0).gesture, 'pinch')
-  assert.equal(tracker(landmarks('pinch'), 1, 75).gesture, 'pinch')
+test('a tight pinch confirms on the first camera frame while a loose pinch waits for a second', () => {
+  const tight = createHandTracker()
+  assert.equal(tight(landmarks('pinch', .2), 1, 0).gesture, 'pinch')
+  const loose = createHandTracker()
+  assert.equal(loose(landmarks('pinch', .32), 1, 0).gesture, 'hover')
+  assert.equal(loose(landmarks('pinch', .32), 1, 75).gesture, 'pinch')
 })
 
 test('tracked pinch exposes palm-normalized gap for continuous zoom without changing gesture thresholds', () => {
   const tracker=createHandTracker()
   const closed=confirmed(tracker,landmarks('pinch',.3))
-  const wide=confirmed(tracker,landmarks('pinch',.6),200)
+  const wide=confirmed(tracker,landmarks('pinch',.38),200)
   assert.ok(Number.isFinite(closed.pinchGap)&&closed.pinchGap>0)
   assert.ok(Number.isFinite(wide.pinchGap)&&wide.pinchGap>closed.pinchGap)
   const relaxed=createHandTracker()
@@ -138,19 +140,49 @@ test('tracked pinch exposes palm-normalized gap for continuous zoom without chan
   assert.equal(loss.pinchGap,null)
 })
 
-test('a loose pinch enters up to .60, while hysteresis holds a relaxing pinch below .68', () => {
-  assert.equal(createHandTracker()(landmarks('pinch', .58), 1, 0).gesture, 'pinch')
-  assert.equal(createHandTracker()(landmarks('pinch', .62), 1, 0).gesture, 'hover')
+test('a loose pinch enters below .42, while hysteresis holds a relaxing pinch below .52', () => {
+  assert.equal(createHandTracker()(landmarks('pinch', .2), 1, 0).gesture, 'pinch')
+  const loose = createHandTracker()
+  assert.equal(loose(landmarks('pinch', .38), 1, 0).gesture, 'hover', 'a loose approach needs a second sample')
+  assert.equal(loose(landmarks('pinch', .38), 1, 75).gesture, 'pinch')
+  assert.equal(createHandTracker()(landmarks('pinch', .44), 1, 0).gesture, 'hover')
   const tracker = createHandTracker()
-  assert.equal(tracker(landmarks('pinch'), 1, 0).gesture, 'pinch')
-  for (const now of [75, 150, 225]) assert.equal(tracker(landmarks('pinch', .62), 1, now).gesture, 'pinch')
+  for (const now of [0, 40, 80]) tracker(landmarks('pinch', .3), 1, now)
+  assert.equal(tracker(landmarks('pinch', .45), 1, 160).gesture, 'pinch', 'a slight opening holds the pinch')
+  assert.equal(tracker(landmarks('pinch', .58), 1, 240).gesture, 'hover', 'opening further releases it')
 })
 
 test('one open camera frame releases pinch so the next pinch is a fresh gesture', () => {
   const tracker = createHandTracker()
-  assert.equal(tracker(landmarks('pinch'), 1, 0).gesture, 'pinch')
+  assert.equal(tracker(landmarks('pinch', .2), 1, 0).gesture, 'pinch')
   assert.equal(tracker(landmarks('open'), 1, 75).gesture, 'open')
-  assert.equal(tracker(landmarks('pinch'), 1, 150).gesture, 'pinch')
+  assert.equal(tracker(landmarks('pinch', .2), 1, 150).gesture, 'open', 'the gap smooths back before a new pinch registers')
+  assert.equal(tracker(landmarks('pinch', .2), 1, 225).gesture, 'pinch')
+})
+
+test('closing the palm with the thumb resting on a tucked index is not a pinch', () => {
+  const marks = landmarks('open')
+  marks[6] = { x: marks[5].x + .01, y: marks[5].y - .06, z: 0 }
+  marks[8] = { x: marks[5].x + .02, y: marks[5].y + .03, z: 0 }
+  marks[4] = { x: marks[8].x + .03, y: marks[8].y - .02, z: 0 }
+  const tracker = createHandTracker()
+  for (const now of [0, 75, 150, 225]) assert.notEqual(tracker(marks, 1, now).gesture, 'pinch')
+  assert.equal(tracker(landmarks('pinch', .2), 1, 300).gesture, 'pinch', 'a real thumb-index pinch still enters')
+})
+
+test('a thumb and index meeting near the palm instead of reaching forward is not a pinch', () => {
+  const marks = landmarks('pinch')
+  marks[6] = { x: .40, y: .58, z: 0 }
+  marks[8] = { x: .42, y: .55, z: 0 }
+  marks[4] = { x: .44, y: .54, z: 0 }
+  const tracker = createHandTracker()
+  for (const now of [0, 75, 150, 225]) assert.notEqual(tracker(marks, 1, now).gesture, 'pinch')
+})
+
+test('a thumb-index pinch still works while the other fingers curl into the palm', () => {
+  const marks = landmarks('pinch', .2)
+  for (const [base, , tip] of fingerIndices.slice(1)) marks[tip] = { x: marks[base].x, y: marks[base].y + .03, z: 0 }
+  assert.equal(createHandTracker()(marks, 1, 0).gesture, 'pinch')
 })
 
 test('fist recognition still requires three observations and 100ms confirmation', () => {

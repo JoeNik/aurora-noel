@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { isSilentMode } from './sound-mode'
+import { christmasDemo, christmasTrack } from './christmas-demo'
 
-export const defaultTrack='https://nobody-r.github.io/christmas-tree/audio/christmas-by-ikson.mp3'
 const fallbackTrack=import.meta.env.BASE_URL+'audio/silent-night-music-box.mp3'
+export const defaultTrack=christmasDemo&&christmasTrack?christmasTrack.src:import.meta.env.VITE_STATIC==='1'?fallbackTrack:'https://nobody-r.github.io/christmas-tree/audio/christmas-by-ikson.mp3'
 export const silentMode=isSilentMode({silent:import.meta.env.VITE_SILENT,search:globalThis.location?.search||''})
 
 export function useSound(level) {
   const element=useRef(null), graph=useRef(null), requested=useRef(false), revision=useRef(0), localUrl=useRef(null), playbackRequested=useRef(false)
+  const bundledTrack=defaultTrack===fallbackTrack
+  const demoTitle=defaultTrack.includes('/audio/christmas-')?(
+    defaultTrack.includes('we-wish-you')?'We Wish You a Merry Christmas · Kevin MacLeod':
+    defaultTrack.includes('christmas-silent-night')?'Silent Night · Kevin MacLeod':
+    'Jingle Bells · Kevin MacLeod'
+  ):null
   const [playing,setPlaying]=useState(false)
   const [blocked,setBlocked]=useState(false)
-  const [title,setTitle]=useState('Christmas by Ikson')
+  const [title,setTitle]=useState(demoTitle||(bundledTrack?'Silent Night · Music Box':'Christmas by Ikson'))
   const [failed,setFailed]=useState(false)
   const [file,setFile]=useState(null)
 
@@ -44,6 +51,7 @@ export function useSound(level) {
       setFailed(false)
     } catch(error) {
       if(id!==revision.current)return
+      playbackRequested.current=false
       setBlocked(error.name==='NotAllowedError')
       setFailed(error.name==='NotSupportedError')
     }
@@ -68,7 +76,7 @@ export function useSound(level) {
     setTitle(file.name)
     setFile(file)
     setFailed(false)
-    pause()
+    play(true)
   }
   function setSource(url,name='好友分享的音乐') {
     if(localUrl.current)URL.revokeObjectURL(localUrl.current)
@@ -76,7 +84,7 @@ export function useSound(level) {
     if(element.current)element.current.src=url
     setTitle(name)
     setFailed(false)
-    pause()
+    play(true)
   }
   async function startForCapture(){
     if(silentMode)return false
@@ -99,7 +107,7 @@ export function useSound(level) {
     const stop=()=>{playbackRequested.current=false;setPlaying(false)}
     const error=()=>{
       setPlaying(false)
-      if(audio.src===defaultTrack) {
+      if(audio.src===defaultTrack && !bundledTrack) {
         audio.src=fallbackTrack
         setTitle('Silent Night · Music Box')
         if(requested.current)play()
@@ -110,7 +118,7 @@ export function useSound(level) {
     audio.addEventListener('error',error)
     audio.muted=Boolean(silentMode)
     audio.volume=.58
-    pause()
+    play()
     let frame
     function analyse(){
       const chain=graph.current

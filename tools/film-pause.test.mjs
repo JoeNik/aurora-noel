@@ -53,7 +53,7 @@ function sceneFrame({clock=9,reduce=false,style='产品橱窗',aspect=16/9,showC
     bokeh: dust(), magic: dust(), bokehSeeds: [], bokehPositions: [], bokehBaseX: [], bokehBaseY: [],
     interactionPause: 0, hand, mouse: { x: 0, y: 0, active: false, pinch: false },
     burstGesture: 'idle', burstStyle: 0,
-    spread: .05, burstWidth: 1, floating: .2, level: .1, audio, pixels: 1, floatTree: true,
+    spread: .05, burstWidth: 1, burstSpin: 0, floating: .2, level: .1, audio, pixels: 1, floatTree: true,
     snow: { material: { uniforms: uniforms({ time: 0, filmTime: 0, pixels: 1, film: 0, rate: 0 }) } },
     field: { ringMaterial: { opacity: 0 } }, trailPoints: { visible: false }, trailMaterial: { uniforms: uniforms({ alpha: 0 }) },depthFadeMaterial:{uniforms:uniforms({opacity:1,time:0})},
     filmOpeningTime: 0, openingComets: [], filmRibbon: { visible: false, material: { color: new T.Color(), opacity: 0 } },depthMaterial: {},depthFadeMaterial:{uniforms:uniforms({opacity:1,time:0})},ribbonMaterials:[],

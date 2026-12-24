@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "node scripts/copy-hands.mjs && vite build",
+    "build:static": "node scripts/copy-hands.mjs && vite build --mode static --outDir dist-static && node scripts/copy-static-notice.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "postinstall": "node scripts/copy-hands.mjs"
   },

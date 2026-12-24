@@ -4,14 +4,17 @@ const fingers = [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]]
 const palmLandmarks = [0, 5, 9, 13, 17]
 const trackingGraceMs = 700
 
-// 进入某手势需要持续的时间；捏合必须单帧生效，否则相机的 75ms 采样会漏掉快速捏合
+// 进入某手势需要持续的时间；捏合 0ms 确认，但档位由下方清晰度门槛控制
 const confirmation = { fist: 100, pinch: 0, open: 40, hover: 75 }
 // 只在离开握拳时保留短暂容错，其余切换立即响应
 const releaseDelay = { pinch: 0, fist: 50, open: 0, hover: 0 }
 
-// 捏合双阈值：进入宽松、退出保留迟滞，抓着照片时手指轻微张开不会中断
-const pinchEnter = .60
-const pinchExit = .68
+// 捏合双阈值：只有指尖真正对捏才进入，退出留少量迟滞避免抖动
+const pinchEnter = .42
+const pinchExit = .52
+// 只有指尖贴得很紧才允许单帧触发；普通距离需要连续两帧确认
+const pinchTight = .26
+const pinchFramesNeeded = 2
 // 手掌过远时关键点噪声很大，直接不判定捏合/握拳
 const minPalm = .045
 
@@ -25,6 +28,7 @@ export function createHandTracker() {
   let missingFrames = 0
   let gap = null
   let palmSize = null
+  let pinchFrames = 0
 
   return (marks, aspect, now, worldMarks) => {
     if (!marks) {
@@ -34,6 +38,7 @@ export function createHandTracker() {
       separatedSince = null
       gap = null
       palmSize = null
+      pinchFrames = 0
       missingFrames++
       if (missingFrames >= 4 && now - lastSeen > trackingGraceMs) {
         current = { ...idleHand, lastSeen: Number.isFinite(lastSeen) ? lastSeen : null, pinchGap: null }
@@ -62,7 +67,7 @@ export function createHandTracker() {
     const rawGap = distance(4, 8) / Math.max(palmSize, .001)
     gap = gap === null ? rawGap : rawGap < gap ? gap + (rawGap - gap) * .8 : gap + (rawGap - gap) * .85
 
-    const fullyCurled = fingers.every(([base, joint, tip]) => {
+    const curled = fingers.map(([base, joint, tip]) => {
       const inward = vector(base, joint)
       const outward = vector(joint, tip)
       const alignment = inward.reduce((sum, component, i) => sum + component * outward[i], 0)
@@ -70,12 +75,23 @@ export function createHandTracker() {
         && distance(tip, base) < palmSize * .58
         && distance(tip, 0) < distance(joint, 0) * 1.02
     })
+    const fullyCurled = curled.every(Boolean)
     const fullyOpen = fingers.every(([, joint, tip]) => distance(tip, 0) > distance(joint, 0) * 1.17)
     const thumbToPalm = distance(4, 9)
     const thumbTucked = thumbToPalm < palmSize * .74 && thumbToPalm < distance(3, 9) + palmSize * .06
     const nearEnough = palmSize > minPalm
     const fist = nearEnough && fullyCurled && thumbTucked
-    const pinch = nearEnough && !fist && gap < (current.gesture === 'pinch' ? pinchExit : pinchEnter)
+    // Closing the palm, cupping it, or laying the thumb along the fingers brings the thumb
+    // tip near the index tip. A deliberate pinch keeps the index reaching forward, the thumb
+    // clear of the palm, and the middle/ring fingertips away from the pinch point.
+    const indexTucked = curled[0]
+    const indexReach = distance(8, 0) > palmSize * 1.12
+    const thumbClear = thumbToPalm > palmSize * .55
+    const otherFingersClear = distance(4, 12) > palmSize * .55 && distance(4, 16) > palmSize * .50
+    const pinchShape = nearEnough && !fist && !indexTucked && indexReach && thumbClear && otherFingersClear
+    if (pinchShape && gap < (current.gesture === 'pinch' ? pinchExit : pinchEnter)) pinchFrames++
+    else pinchFrames = 0
+    const pinch = pinchShape && pinchFrames > 0 && (current.gesture === 'pinch' || pinchFrames >= pinchFramesNeeded || gap < pinchTight)
 
     let next = 'hover'
     if (fist) next = 'fist'

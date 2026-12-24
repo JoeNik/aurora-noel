@@ -133,7 +133,7 @@ export function makeGallery(reduce,renderer){
   const root=new T.Group(),cards=new Map(),ray=new T.Raycaster(),pointer=new T.Vector2()
   const desired=new T.Vector3(),preview=new T.Vector3(),facing=new T.Quaternion(),rotation=new T.Quaternion(),pitch=new T.Quaternion(),filmFacing=new T.Quaternion(),screenWorld=new T.Vector3(),screenLocal=new T.Vector3(),up=new T.Vector3(0,1,0),depthAxis=new T.Vector3(0,0,1)
   const filmWorldStart=new T.Vector3(),filmWorldEnd=new T.Vector3(),openWorldPosition=new T.Vector3(),openWorldVelocity=new T.Vector3(),openWorldTarget=new T.Vector3()
-  let openSpringId=null,openZoomId=null,openZoom=1
+  let openSpringId=null
   const filmAnchor=new T.Vector3(),filmBoundsMatrix=new T.Matrix4()
   const opacityMeshes=[]
   const loader=new T.TextureLoader(),maxAnisotropy=renderer.capabilities.getMaxAnisotropy()
@@ -185,7 +185,6 @@ export function makeGallery(reduce,renderer){
     const previous=card.croppedTexture
     card.croppedTexture=new T.CanvasTexture(canvas);card.croppedTexture.colorSpace=T.SRGBColorSpace;card.croppedTexture.anisotropy=maxAnisotropy;card.croppedTexture.needsUpdate=true
     card.art.material.map=card.croppedTexture
-    if(card.id===openZoomId)applyPhotoZoom(card)
     if(previous)previous.dispose()
   }
   function setAdjustment(card,item){card.adjustment=normalizeAdjustment(item.adjustment);card.aspect=photoRatio(card.adjustment,card.sourceAspect);rebuild(card,card.aspect)}
@@ -245,7 +244,6 @@ export function makeGallery(reduce,renderer){
     for(const [id,card] of cards){
       if(current.has(id))continue
       root.remove(card.group)
-      if(card.id===openZoomId)resetPhotoZoom()
       if(card.id===openSpringId)openSpringId=null
       const geometries=new Set(),materials=new Set(),textures=new Set([card.texture,card.croppedTexture,card.roundMask])
       for(const mesh of card.meshes){
@@ -282,19 +280,7 @@ export function makeGallery(reduce,renderer){
     return topmost?.object.userData.id??null
   }
   function setCardLayer(card,layer){card?.group.traverse(object=>object.layers.set(layer))}
-  function resetPhotoZoom(){
-    const card=cards.get(openZoomId),texture=card?.art.material.map
-    if(texture){texture.offset.set(0,0);texture.repeat.set(1,1);texture.updateMatrix()}
-    openZoomId=null;openZoom=1
-  }
-  function applyPhotoZoom(card){
-    const texture=card?.art.material.map
-    if(!texture)return
-    const inverse=1/openZoom
-    texture.repeat.set(inverse,inverse);texture.offset.set((1-inverse)/2,(1-inverse)/2);texture.updateMatrix()
-  }
   function promote(card){
-    resetPhotoZoom()
     openSpringId=null
     if(card)card.springing=true
     setCardLayer(card,2)
@@ -302,7 +288,6 @@ export function makeGallery(reduce,renderer){
     for(const mesh of card?.meshes||[])if(mesh.material.depthTest){mesh.material.depthTest=false;mesh.material.needsUpdate=true}
   }
   function demote(card){
-    if(card?.id===openZoomId)resetPhotoZoom()
     if(card?.id===openSpringId){openSpringId=null;card.springVelocity.set(0,0,0)}
     if(card)card.springing=true
     setCardLayer(card,1)
@@ -329,7 +314,6 @@ export function makeGallery(reduce,renderer){
     return true
   }
   function close(){
-    resetPhotoZoom()
     const card=cards.get(opened)
     if(card)demote(card)
     opened=null
@@ -341,6 +325,17 @@ export function makeGallery(reduce,renderer){
     opened=next
     promote(cards.get(opened))
   }
+  function popNext(){
+    if(directorMode)return false
+    const ids=[...cards.keys()]
+    if(!ids.length)return false
+    const next=ids[(ids.indexOf(opened)+1)%ids.length]
+    if(next===opened)return true
+    if(opened&&cards.has(opened))demote(cards.get(opened))
+    opened=next
+    promote(cards.get(opened))
+    return true
+  }
   function idAt(index){
     const ids=[...cards.keys()]
     if(!ids.length)return null
@@ -348,10 +343,6 @@ export function makeGallery(reduce,renderer){
     return ids[target]
   }
   function setFilm(value){Object.assign(film,value)}
-  function setPhotoZoom(id,factor){
-    if(directorMode||id!==opened||!Number.isFinite(factor))return
-    openZoomId=id;openZoom=T.MathUtils.clamp(factor,1,3.5);applyPhotoZoom(cards.get(id))
-  }
   function keepOnScreen(camera,card,scale,angle=0,marginY=.035){
     // Tree rotation and the mobile view offset can change between layout and tap;
     // refresh the parent transform before converting a screen-space target to local.
@@ -499,7 +490,6 @@ export function makeGallery(reduce,renderer){
       const heightLimit=.44,widthLimit=directorMode?.40:.90
       const scale=Math.min(viewHeight*heightLimit/(1.12*(1+(styles[style]?.kind==='polaroid'?.18:.08))),viewWidth*widthLimit/(1.12*ratio*(1+(styles[style]?.kind==='polaroid'?.08:.06))))
       const photoRatios=[...cards.values()].map(item=>item.aspect||1)
-      if(!directorMode&&opened&&card)setPhotoZoom(opened,openZoom)
       const pose=directorMode?filmPose(directorStyle,film.index,posePhase*7.2,camera.aspect,ratio,0,ratio,renderer.domElement.clientHeight||720,cards.size,projectionShift,photoRatios,film):null
       const sideOffset=directorMode?pose.x*viewWidth:0
       const verticalOffset=directorMode?pose.y*viewHeight:-.02
@@ -587,5 +577,5 @@ export function makeGallery(reduce,renderer){
     }
     return {hovered:Boolean(hovered),open:Boolean(opened)}
   }
-  return {setCapturePaused(value){showcasePaused=Boolean(value)},debugCards(camera){const v=new T.Vector3(),out=[];for(const card of cards.values()){card.group.getWorldPosition(v);const d=v.distanceTo(camera.position);v.project(camera);out.push({id:card.id,x:+v.x.toFixed(3),y:+v.y.toFixed(3),z:+v.z.toFixed(3),d:+d.toFixed(2),s:+card.group.scale.x.toFixed(2)})}return out},screenLayout,root,update,frame,tap,tapById,hitAt(camera,x,y){return visibleHit(camera,x,y)||hitTest(camera,x,y)},close,step,setPhotoZoom,openedId(){return directorMode?null:opened},isOpen(){return Boolean(opened)},trailState(){return trail},setFilm,count(){return cards.size},hero(value){if(value&&cards.size){showcaseIndex=(showcaseIndex+1)%cards.size;showcaseClock=0;showcasePaused=false}},setShowcase(value){showcase={...showcase,...value}},setDirector(value){if(Boolean(value.enabled)!==Boolean(directorMode))openSpringId=null;directorMode=value.enabled;directorStyle=value.style||directorStyle;for(const card of cards.values()){for(const hanger of card.hangers)hanger.visible=!directorMode;applyStyle(card)}if(!directorMode)film.active=false},pauseShowcase(value){showcasePaused=value},setStyle(value){style=styles[value]?value:'细金线';for(const card of cards.values()){applyStyle(card);rebuild(card,card.aspect)}},dispose(){update([])}}
+  return {setCapturePaused(value){showcasePaused=Boolean(value)},debugCards(camera){const v=new T.Vector3(),out=[];for(const card of cards.values()){card.group.getWorldPosition(v);const d=v.distanceTo(camera.position);v.project(camera);out.push({id:card.id,x:+v.x.toFixed(3),y:+v.y.toFixed(3),z:+v.z.toFixed(3),d:+d.toFixed(2),s:+card.group.scale.x.toFixed(2)})}return out},screenLayout,root,update,frame,tap,tapById,popNext,hitAt(camera,x,y){return visibleHit(camera,x,y)||hitTest(camera,x,y)},close,step,openedId(){return directorMode?null:opened},isOpen(){return Boolean(opened)},trailState(){return trail},setFilm,count(){return cards.size},hero(value){if(value&&cards.size){showcaseIndex=(showcaseIndex+1)%cards.size;showcaseClock=0;showcasePaused=false}},setShowcase(value){showcase={...showcase,...value}},setDirector(value){if(Boolean(value.enabled)!==Boolean(directorMode))openSpringId=null;directorMode=value.enabled;directorStyle=value.style||directorStyle;for(const card of cards.values()){for(const hanger of card.hangers)hanger.visible=!directorMode;applyStyle(card)}if(!directorMode)film.active=false},pauseShowcase(value){showcasePaused=value},setStyle(value){style=styles[value]?value:'细金线';for(const card of cards.values()){applyStyle(card);rebuild(card,card.aspect)}},dispose(){update([])}}
 }

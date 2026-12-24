@@ -1,0 +1,24 @@
+Aurora Noël / 极光圣诞树
+========================
+
+Original project
+----------------
+https://github.com/wdaaaa/aurora-noel
+License: MIT (the original LICENSE file is included with this package).
+
+This distribution is a modified version of the original project and remains
+available under the MIT License.
+
+Modified distribution
+---------------------
+https://github.com/JoeNik/aurora-noel
+
+Third-party components and assets
+---------------------------------
+- Three.js — MIT License — https://github.com/mrdoob/three.js
+- React / React DOM — MIT License — https://github.com/facebook/react
+- MediaPipe Hands — Apache License 2.0 — https://github.com/google-ai-edge/mediapipe
+- @ffmpeg/ffmpeg — MIT License — https://github.com/ffmpegwasm/ffmpeg.wasm
+- @ffmpeg/core (WebAssembly) — GPL-2.0-or-later — https://github.com/ffmpegwasm/ffmpeg.wasm
+- Cormorant Garamond — SIL Open Font License 1.1 — public/fonts/OFL-Cormorant-Garamond.txt
+- Noto Serif SC — SIL Open Font License 1.1 — public/fonts/OFL-Noto-Serif-SC.txt

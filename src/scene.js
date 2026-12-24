@@ -258,7 +258,7 @@ export function createWorld(element, options) {
     composer.addPass(bloom)
     composer.addPass(output)
   }
-  let mode='tree',floatTree=true,activeConfig=config,showcase={enabled:false,speed:.18,seconds:4},director={enabled:false},directorClock=0,lastHeroSlot=-1,lastDirectorPreset=-1,directorBurst=0,frameId=0,prev=null,time=0,spread=0,floating=0,level=0,pixels=1,burstWidth=1,status='',disposed=false,filmOpeningTime=0
+  let mode='tree',floatTree=true,activeConfig=config,showcase={enabled:false,speed:.18,seconds:4},director={enabled:false},directorClock=0,lastHeroSlot=-1,lastDirectorPreset=-1,directorBurst=0,frameId=0,prev=null,time=0,spread=0,floating=0,level=0,pixels=1,burstWidth=1,burstSpin=0,status='',disposed=false,filmOpeningTime=0
   const directorOrder=[]
   const cameraTo=new T.Vector3(),targetTo=new T.Vector3()
   const gentleTargets=[[0,3.8,47],[5,4.7,46],[-5,3.4,46],[0,7,45],[0,2.5,46]],classicTargets=[[0,4,47],[8,4.7,46],[0,7,45],[-8,3.8,46],[0,2.5,47]],productTargets=[[0,4,47],[2,3.8,46],[-2,3.5,46],[0,5.5,46],[0,3,47]],fastTargets=[[0,3.8,46],[7,5,46],[-7,3.4,46],[0,7,45],[0,2.5,46]],dreamTargets=[[0,6,48],[7,8,47],[-7,5,46],[0,10,46],[0,4,48]]
@@ -266,6 +266,7 @@ export function createWorld(element, options) {
   let interactionPause=0, pointerDownAt=null, pointerDownTime=0, pointerCard=null, dragged=false, pauseBeforeDirector=false,modeBeforeDirector='tree'
   const handInteraction=createHandInteraction()
   let burstStyle=0,burstGesture='idle',burstHeld=false
+  let photoTimerId=null,photoLastPinchAt=0
   const pointerBurst=createPointerBurstHold(value=>{burstHeld=value},{delay:260})
   const mouse={x:0,y:0,active:false,pinch:false}
   let activePointer=null
@@ -465,7 +466,7 @@ export function createWorld(element, options) {
       if(!width||!height||photo.opacity<=.02)return null
       return {id:photo.id,x:(left+right)/(2*viewport.width),y:(top+bottom)/(2*viewport.height),width:width/viewport.width,height:height/viewport.height}
     }).filter(Boolean)
-    const handState=handInteraction.update?handInteraction.update({...current,openedId:gallery.openedId?.()??null},now,handTargets,viewport):{targetId:null,clickId:null,rotation:0,rotating:false,mode:'idle',x:current.x??0,y:current.y??0}
+    const handState=handInteraction.update?handInteraction.update(current,now,handTargets,viewport):{targetId:null,pinchStep:false,rotation:0,rotating:false,mode:'idle',x:current.x??0,y:current.y??0}
     const handCursor=element.parentElement?.querySelector?.('.hand-cursor')
     if(handCursor){
       handCursor.style.display=handTracked&&handState.mode!=='fist'?'block':'none'
@@ -492,28 +493,52 @@ export function createWorld(element, options) {
       }
     }
     const handBurstActive=handTracked&&current.gesture==='open'&&activePointer===null&&!director.enabled&&!handState.scrolling
+    const handPinchHold=handTracked&&current.gesture==='pinch'&&activePointer===null&&!director.enabled
     if(handBurstActive&&current.gesture!==burstGesture)burstStyle=1+Math.floor((Math.max(0,now)+Math.abs(current.palmX||0)*997)%3)
-    burstGesture=handBurstActive?current.gesture:'idle'
+    if(handBurstActive)burstGesture=current.gesture
+    else if(!handPinchHold)burstGesture='idle'
     if(director.enabled)burstHeld=false
-    if(handState.clickId!=null&&!director.enabled&&activePointer===null){
+    if(handState.pinchStep&&!director.enabled&&activePointer===null){
       interactionPause=3
-      gallery.tapById(handState.clickId)
+      gallery.popNext?.()
     }
+    const pinchingNow=handTracked&&(current.gesture==='pinch'||handState.mode==='pinch')||handState.pinchStep
+    const openPhotoId=director.enabled?null:gallery.openedId?.()??null
+    if(pinchingNow)photoLastPinchAt=now
+    if(openPhotoId!=null){
+      if(openPhotoId!==photoTimerId){photoTimerId=openPhotoId;photoLastPinchAt=now}
+      else if(!pinchingNow&&now-photoLastPinchAt>=5000){gallery.close?.();photoTimerId=null}
+    }else photoTimerId=null
     const control=handTracked && activePointer===null
       ? {x:handState.x*2-1,y:1-handState.y*2,active:handState.mode!=='fist',pinch:false,hand:true}
       : director.enabled?{x:0,y:0,active:false,pinch:false}:mouse
     directorBurst=Math.max(0,directorBurst-dt)
     const burst=(!director.enabled&&(burstHeld||handBurstActive)) || directorBurst>0
-    spread=fit(spread,burst?1:0,burst?7.6:5.9,dt)
+    if(!handPinchHold)spread=fit(spread,burst?1:0,burst?7.6:5.9,dt)
+    else if(spread>.0005)spread=fit(spread,1,7.6,dt)
     if(director.enabled&&directorBurst>0)spread=Math.min(spread,.14)
-    if(burst && spread>.999)spread=1
-    if(!burst && spread<.0007)spread=0
+    if((burst||handPinchHold) && spread>.999)spread=1
+    if(!burst && !handPinchHold && spread<.0007)spread=0
     floating=fit(floating,mode==='float'?1:0,2.8,dt)
     level=fit(level,audio.current,6,dt)
     const treeYaw=tree.root.rotation.y
-    tree.frame({time:visualTime,dt,spread,burstWidth,floating,audio:level,pixels,reduce,floatTree,snow,filmTime:directorClock,burstStyle:handBurstActive?burstStyle:0,buildProgress:auroraState.buildProgress,filmBloom:auroraState.bloom,filmPulse:direction?.particle.pulse||0,filmFloat:direction?.tree.float||0,filmTurn:direction?.tree.turn||0,filmRoll:direction?.tree.roll||0,filmSwell:direction?.particle.swell||0})
+    // Let the scattered cloud and ornaments turn with the gently rotating tree, and widen their
+    // footprint by the turn angle so the slab still reaches every screen edge at any yaw.
+    if(!reduce&&!director.enabled&&spread>.001)burstSpin+=dt*.12*Math.min(1,spread)
+    const cameraDistance=Math.hypot(camera.position.x-controls.target.x,camera.position.y-controls.target.y,camera.position.z-controls.target.z)
+    const viewHalfHeight=cameraDistance*Math.tan(T.MathUtils.degToRad(camera.fov/2)),viewHalfWidth=viewHalfHeight*camera.aspect
+    const burstTurn=Math.abs(Math.sin(burstSpin)),burstFlat=Math.abs(Math.cos(burstSpin))
+    const burstReachXZ=Math.max(1,1.04*viewHalfWidth/Math.max(.01,(22*burstFlat+13*burstTurn)*burstWidth))
+    const burstReachY=Math.max(1,1.04*viewHalfHeight/12.9)
+    const burstGrow=Math.max(1,cameraDistance/29.6,burstReachXZ,burstReachY)
+    const burstYaw=Math.atan2(camera.position.x-controls.target.x,camera.position.z-controls.target.z)+burstSpin-tree.root.rotation.y
+    tree.frame({time:visualTime,dt,spread,burstWidth,floating,audio:level,pixels,reduce,floatTree,snow,filmTime:directorClock,burstStyle:handBurstActive||handPinchHold?burstStyle:0,buildProgress:auroraState.buildProgress,filmBloom:auroraState.bloom,filmPulse:direction?.particle.pulse||0,filmFloat:direction?.tree.float||0,filmTurn:direction?.tree.turn||0,filmRoll:direction?.tree.roll||0,filmSwell:direction?.particle.swell||0,burstReachXZ,burstReachY,burstGrow,burstYaw})
     if(handPaused)tree.root.rotation.y=treeYaw
-    else if(handRotation)tree.root.rotation.y=treeYaw+handRotation
+    else{
+      if(handRotation)tree.root.rotation.y=treeYaw+handRotation
+      // Scattered particles keep a slow, atmospheric auto-rotation without stacking extra speed.
+      if(!reduce&&!director.enabled&&spread>.001&&(floating>=.05||handRotation))tree.root.rotation.y+=dt*.12*Math.min(1,spread)
+    }
     gallery.pauseShowcase(interactionPause>0||handPaused||(director.enabled&&director.paused))
     tree.topper.flare.lookAt(camera.position)
     snow.material.uniforms.time.value=visualTime
@@ -612,7 +637,7 @@ export function createWorld(element, options) {
       for(const comet of openingComets){comet.line.visible=false;comet.line.userData.head.visible=false}
       starlace.root.visible=auroraFilm&&(reduce||auroraState.buildProgress>=.999)
     }
-    const next=handPaused?'paused':handState.scrolling?'scroll':handState.clickId?'click':handRotation?'rotate':burst?'burst':interaction.open?'photo-open':interaction.hovered?'hover':'idle'
+    const next=handPaused?'paused':handState.scrolling?'scroll':handState.pinchStep?'click':handRotation?'rotate':burst?'burst':interaction.open?'photo-open':interaction.hovered?'hover':'idle'
     if(next!==status){status=next;onStatus(next);surface.style.cursor=interaction.hovered?'pointer':burst?'grabbing':'grab'}
     if(composer)composer.render(dt)
     else {worldPass.renderToScreen=true;worldPass.render(renderer,null,null)}

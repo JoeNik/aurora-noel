@@ -25,15 +25,18 @@ function landmarks(gesture = 'hover', pinchRatio = .3) {
   return marks
 }
 
-test('one 75ms pinch frame opens a photo and the next quick pinch retracts it', () => {
+test('one 75ms pinch frame pops a photo and holding it never zooms or re-pops', () => {
   const tracker = createHandTracker()
   const interaction = createHandInteraction()
   const feed = (gesture, ratio, now, openedId = null) => {
     const hand = tracker(landmarks(gesture, ratio), 1, now)
     return interaction.update({ ...hand, x: .25, y: .5, openedId }, now, photos, viewport)
   }
-  assert.equal(feed('pinch', .3, 0).clickId, 'photo-a', 'a single processed pinch frame opens the aimed photo')
-  assert.equal(feed('pinch', .3, 75, null).clickId, null, 'holding the pinch does not click again')
-  assert.equal(feed('open', null, 150, null).clickId, null, 'one open camera frame is enough to release')
-  assert.equal(feed('pinch', .3, 225, 'photo-a').clickId, 'photo-a', 'the next pinch retracts the open photo')
+  assert.equal(feed('pinch', .1, 0).pinchStep, true, 'a single processed tight pinch frame pops the next photo without aiming')
+  const held = feed('pinch', .55, 75, 'photo-a')
+  assert.equal(held.pinchStep, false, 'holding the pinch does not pop again')
+  assert.equal('zoomId' in held, false, 'holding a pinch never zooms the photo inside the frame')
+  assert.equal('zoomFactor' in held, false)
+  assert.equal(feed('open', null, 150, 'photo-a').pinchStep, false, 'one open camera frame releases the pinch')
+  assert.equal(feed('pinch', .1, 400, 'photo-a').pinchStep, true, 'a fresh pinch after release pops the next photo again')
 })

@@ -20,61 +20,66 @@ test('selects a real target and snaps cursor to its normalized centre', () => {
   const interaction = createHandInteraction()
   const result = interaction.update(hand(.22, .48), 0, photos, viewport)
   assert.equal(result.targetId, 'photo-a')
-  assert.equal(result.clickId, null)
+  assert.equal(result.pinchStep, false)
   assert.equal(result.mode, 'hover')
   assert.equal(result.x, .25)
   assert.equal(result.y, .5)
 })
 
-test('expanded photo bounds let a near-edge pinch click the locked photo once', () => {
+test('pinch anywhere pops the next photo once without aiming at a target', () => {
   const interaction = createHandInteraction()
   interaction.update(hand(.22, .48), 0, photos, viewport)
-  const clicked = interaction.update(hand(.25 + .1 + .055, .5, 'pinch'), 100, photos, viewport)
-  assert.equal(clicked.targetId, 'photo-a')
-  assert.equal(clicked.clickId, 'photo-a')
-  assert.equal(clicked.x, .25)
+  const clicked = interaction.update(hand(.95, .9, 'pinch'), 100, photos, viewport)
+  assert.equal(clicked.pinchStep, true)
+  assert.equal(interaction.update(hand(.95, .9, 'pinch'), 116, photos, viewport).pinchStep, false, 'holding the same pinch does not advance again')
 })
 
-test('pinch lifts a photo out, then a new pinch retracts the open photo instead of zooming it', () => {
+test('every fresh pinch pops one photo, even with a photo already open or over blank space', () => {
   const interaction=createHandInteraction()
   interaction.update(hand(.25,.5,'hover'),0,photos,viewport)
-  assert.equal(interaction.update(hand(.25,.5,'pinch'),50,photos,viewport).clickId,'photo-a','the first pinch opens the aimed photo')
-  assert.equal(interaction.update(hand(.25,.5,'pinch',{openedId:'photo-a'}),66,photos,viewport).clickId,null,'holding the same pinch cannot immediately close it')
+  assert.equal(interaction.update(hand(.25,.5,'pinch'),50,photos,viewport).pinchStep,true,'the first pinch pops a photo without targeting')
+  assert.equal(interaction.update(hand(.25,.5,'pinch',{openedId:'photo-a'}),66,photos,viewport).pinchStep,false,'holding the same pinch does not advance again')
   interaction.update(hand(.25,.5,'hover',{openedId:'photo-a'}),82,photos,viewport)
-  const closed=interaction.update(hand(.9,.9,'pinch',{openedId:'photo-a'}),400,photos,viewport)
-  assert.equal(closed.clickId,'photo-a','a fresh pinch anywhere retracts the open photo')
-  assert.equal(interaction.update(hand(.9,.9,'pinch',{openedId:'photo-a'}),416,photos,viewport).clickId,null,'holding cannot emit another close')
-  interaction.update(hand(.9,.9,'hover',{openedId:null}),432,photos,viewport)
-  assert.equal(interaction.update(hand(.25,.5,'pinch'),900,photos,viewport).clickId,'photo-a','after closing, a fresh pinch opens the aimed photo again')
+  const advanced=interaction.update(hand(.9,.9,'pinch',{openedId:'photo-a'}),400,photos,viewport)
+  assert.equal(advanced.pinchStep,true,'a fresh pinch anywhere pops the next photo even over blank space')
+  assert.equal(interaction.update(hand(.9,.9,'pinch',{openedId:'photo-a'}),416,photos,viewport).pinchStep,false,'holding cannot emit another step')
+  interaction.update(hand(.9,.9,'hover',{openedId:'photo-a'}),432,photos,viewport)
+  assert.equal(interaction.update(hand(.25,.5,'pinch'),900,photos,viewport).pinchStep,true,'after releasing, a fresh pinch pops again')
 })
 
-test('pinch never emits zoom while a photo is open', () => {
-  const interaction=createHandInteraction()
-  interaction.update(hand(.25,.5,'hover'),0,photos,viewport)
-  interaction.update(hand(.25,.5,'pinch',{pinchGap:.2}),50,photos,viewport)
-  const held=interaction.update(hand(.25,.5,'pinch',{pinchGap:.6,openedId:'photo-a'}),66,photos,viewport)
-  assert.equal(held.clickId,null)
-  assert.equal(held.zoomId??null,null)
-  assert.equal(held.zoomFactor??1,1)
-})
-
-test('pinch level held over multiple frames produces exactly one rising-edge click', () => {
+test('holding a pinch keeps the single pop edge and never zooms the photo', () => {
   const interaction = createHandInteraction()
-  assert.equal(interaction.update(hand(.25, .5), 0, photos, viewport).clickId, null)
-  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 50, photos, viewport).clickId, 'photo-a')
-  for (const now of [80, 150, 300, 600]) assert.equal(interaction.update(hand(.25, .5, 'pinch'), now, photos, viewport).clickId, null)
+  interaction.update(hand(.25, .5, 'hover'), 0, photos, viewport)
+  const opened = interaction.update(hand(.25, .5, 'pinch', { pinchGap: .25 }), 50, photos, viewport)
+  assert.equal(opened.pinchStep, true)
+  assert.equal('zoomId' in opened, false, 'pinching does not emit photo zoom fields')
+  let now = 66
+  for (const gap of [.55, .25, .66, .9]) {
+    const held = interaction.update(hand(.25, .5, 'pinch', { pinchGap: gap, openedId: 'photo-a' }), now, photos, viewport)
+    assert.equal(held.pinchStep, false, 'holding the pinch never pops again')
+    assert.equal('zoomId' in held, false)
+    assert.equal('zoomFactor' in held, false)
+    now += 16
+  }
 })
 
-test('released pinch cools down for about 200ms before another click edge', () => {
+test('pinch level held over multiple frames produces exactly one rising-edge step', () => {
+  const interaction = createHandInteraction()
+  assert.equal(interaction.update(hand(.25, .5), 0, photos, viewport).pinchStep, false)
+  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 50, photos, viewport).pinchStep, true)
+  for (const now of [80, 150, 300, 600]) assert.equal(interaction.update(hand(.25, .5, 'pinch'), now, photos, viewport).pinchStep, false)
+})
+
+test('released pinch cools down for about 200ms before another step edge', () => {
   const interaction = createHandInteraction()
   interaction.update(hand(.25, .5), 0, photos, viewport)
-  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 50, photos, viewport).clickId, 'photo-a')
+  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 50, photos, viewport).pinchStep, true)
   interaction.update(hand(.25, .5, 'hover'), 100, photos, viewport)
-  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 299, photos, viewport).clickId, null)
+  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 299, photos, viewport).pinchStep, false)
   interaction.update(hand(.25, .5, 'hover'), 300, photos, viewport)
-  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 499, photos, viewport).clickId, null)
+  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 499, photos, viewport).pinchStep, false)
   interaction.update(hand(.25, .5, 'hover'), 500, photos, viewport)
-  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 700, photos, viewport).clickId, 'photo-a')
+  assert.equal(interaction.update(hand(.25, .5, 'pinch'), 700, photos, viewport).pinchStep, true)
 })
 
 test('target identity may switch after leaving the prior sticky target', () => {
@@ -98,7 +103,7 @@ test('palm opening rotates in drag direction with a dead zone and bounded angula
   assert.equal(movedRight.targetId, null)
   const jump = interaction.update(hand(.95, .5, 'open', { palmX: .95 }), 48, [], viewport)
   assert.ok(jump.rotation > 0 && jump.rotation <= .12)
-  assert.equal(jump.clickId, null)
+  assert.equal(jump.pinchStep, false)
 })
 
 test('slow open-palm movement accumulates across sub-dead-zone frames', () => {
@@ -130,7 +135,7 @@ test('a short tracked loss disables actions and requires a new open-hand anchor'
   const missing = { ...hand(.7, .5, 'open', { palmX: .7, lastSeen: 20 }), tracked: false }
   const lost = interaction.update(missing, 30, photos, viewport)
   assert.equal(lost.rotation, 0)
-  assert.equal(lost.clickId, null)
+  assert.equal(lost.pinchStep, false)
   assert.equal(lost.targetId, null)
   assert.equal(lost.rotating, false)
   const recovered = interaction.update(hand(.9, .5, 'open', { palmX: .9 }), 50, [], viewport)
@@ -143,10 +148,10 @@ test('gesture grace cannot select, click, or rotate until a fresh tracked frame 
   const grace = { ...hand(.25, .5, 'pinch'), tracked: false, lastSeen: 0 }
   const lost = interaction.update(grace, 250, photos, viewport)
   assert.equal(lost.targetId, null)
-  assert.equal(lost.clickId, null)
+  assert.equal(lost.pinchStep, false)
   assert.equal(lost.rotation, 0)
   const recovered = interaction.update(hand(.25, .5, 'pinch'), 280, photos, viewport)
-  assert.equal(recovered.clickId, null, 'reacquiring an already pinched gesture cannot synthesize an edge')
+  assert.equal(recovered.pinchStep, false, 'reacquiring an already pinched gesture cannot synthesize an edge')
   assert.equal(recovered.targetId, 'photo-a')
 })
 
@@ -158,14 +163,15 @@ test('fist pauses interaction, clears target, and emits neither clicks nor rotat
   assert.equal(fist.rotation, 0)
   assert.equal(fist.rotating, false)
   assert.equal(fist.targetId, null)
-  assert.equal(fist.clickId, null)
+  assert.equal(fist.pinchStep, false)
   assert.equal(interaction.update(hand(.8, .5, 'open', { palmX: .8 }), 60, [], viewport).rotation, 0)
 })
 
-test('no hit target means pinching emits no automatic blank-space close ID', () => {
+test('pinching over blank space still pops a photo without needing a target', () => {
   const interaction = createHandInteraction()
-  assert.equal(interaction.update(hand(.9, .9, 'pinch'), 0, [], viewport).clickId, null)
-  assert.equal(interaction.update(hand(.9, .9, 'hover'), 20, [], viewport).clickId, null)
+  assert.equal(interaction.update(hand(.9, .9, 'pinch'), 0, [], viewport).pinchStep, true)
+  assert.equal(interaction.update(hand(.9, .9, 'hover'), 20, [], viewport).pinchStep, false)
+  assert.equal(interaction.update(hand(.9, .9, 'pinch'), 400, [], viewport).pinchStep, true)
 })
 
 test('vertical palm swipes scroll repeatedly in the same direction without selecting a photo', () => {
